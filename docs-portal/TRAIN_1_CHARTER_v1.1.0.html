@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Train 1 Charter (`v1.1.0`) — 9-Codec Expansion &amp; Hub Capability Discovery · Medusa Master SSOT &amp; Documentation Portal</title>
+  <style>
+  :root {
+    --bg: #070b14;
+    --bg-card: #0f172a;
+    --bg-card-alt: #131c31;
+    --border: #1e293b;
+    --border-hi: #334155;
+    --text: #f8fafc;
+    --text-muted: #94a3b8;
+    --cyan: #38bdf8;
+    --green: #34d399;
+    --purple: #c084fc;
+    --amber: #fbbf24;
+    --rose: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    background: radial-gradient(circle at 15% 0%, #0f1f3d 0%, var(--bg) 45%);
+    color: var(--text);
+    line-height: 1.62;
+    min-height: 100vh;
+  }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .tc-bg-watermark {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4vw;
+    overflow: hidden;
+  }
+  .tc-bg-watermark img {
+    width: min(44vw, 520px);
+    height: min(44vw, 520px);
+    object-fit: contain;
+    opacity: 0.065;
+    filter: drop-shadow(0 0 48px rgba(56, 189, 248, 0.16));
+    user-select: none;
+  }
+  .doc-nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(7, 11, 20, 0.9);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0.7rem 1.4rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .doc-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 800;
+    font-size: 0.96rem;
+    color: var(--text);
+  }
+  .doc-brand:hover { text-decoration: none; }
+  .doc-brand img.logo-medusa {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    object-fit: contain;
+    background: rgba(52, 211, 153, 0.12);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+    padding: 2px;
+  }
+  .doc-brand img.logo-tc {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    object-fit: contain;
+  }
+  .doc-brand-badge {
+    padding: 0.18rem 0.55rem;
+    border-radius: 7px;
+    background: linear-gradient(135deg, var(--green), var(--cyan));
+    color: #070b14;
+    font-weight: 900;
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+  }
+  .doc-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.95rem;
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+  .doc-links a { color: var(--text-muted); }
+  .doc-links a:hover { color: var(--cyan); text-decoration: none; }
+  .doc-main {
+    position: relative;
+    z-index: 1;
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 4rem;
+  }
+  .ssot-hero {
+    background: linear-gradient(145deg, rgba(15, 23, 42, 0.96), rgba(30, 27, 75, 0.72));
+    border: 1px solid var(--border-hi);
+    border-radius: 16px;
+    padding: 1.5rem 1.75rem;
+    margin-bottom: 1.75rem;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.4);
+  }
+  .ssot-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .ssot-tile {
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid var(--border-hi);
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .ssot-tile:hover {
+    border-color: var(--cyan);
+    transform: translateY(-2px);
+    text-decoration: none;
+  }
+  .ssot-tile strong { color: var(--text); font-size: 0.95rem; }
+  .ssot-tile span { color: var(--text-muted); font-size: 0.8rem; }
+  .doc-card-wrap {
+    background: var(--bg-card);
+    border: 1px solid var(--border-hi);
+    border-radius: 16px;
+    padding: 2rem 2.2rem;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  }
+  h1, h2, h3, h4 { color: var(--text); line-height: 1.28; }
+  h1 { font-size: 1.85rem; margin-top: 0; border-bottom: 1px solid var(--border); padding-bottom: 0.65rem; }
+  h2 { font-size: 1.35rem; margin-top: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.4rem; color: var(--cyan); }
+  h3 { font-size: 1.1rem; margin-top: 1.4rem; color: var(--green); }
+  p, li { color: #dbeafe; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.86em;
+    background: rgba(148, 163, 184, 0.16);
+    padding: 0.12rem 0.38rem;
+    border-radius: 5px;
+    color: #f1f5f9;
+  }
+  pre {
+    background: #050811;
+    border: 1px solid var(--border-hi);
+    border-radius: 10px;
+    padding: 1rem 1.15rem;
+    overflow-x: auto;
+  }
+  pre code { background: none; padding: 0; color: #e2e8f0; }
+  blockquote {
+    margin: 1rem 0;
+    padding: 0.85rem 1.15rem;
+    border-left: 4px solid var(--cyan);
+    background: rgba(56, 189, 248, 0.08);
+    border-radius: 0 10px 10px 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.15rem 0;
+    font-size: 0.88rem;
+    background: var(--bg-card-alt);
+    border: 1px solid var(--border-hi);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  th, td {
+    padding: 0.6rem 0.75rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--cyan);
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 0.76rem;
+    letter-spacing: 0.04em;
+  }
+  tr:last-child td { border-bottom: none; }
+  hr { border: 0; border-top: 1px solid var(--border-hi); margin: 1.75rem 0; }
+  .doc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 1rem;
+    margin-top: 1.25rem;
+  }
+  .doc-card {
+    background: var(--bg-card-alt);
+    border: 1px solid var(--border-hi);
+    border-radius: 12px;
+    padding: 1.1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .doc-card:hover { border-color: var(--cyan); text-decoration: none; }
+  .doc-card strong { color: var(--text); font-size: 1rem; }
+  .doc-card span { color: var(--text-muted); font-size: 0.83rem; }
+  .doc-footer {
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+  }
+</style>
+</head>
+<body>
+  <div class="tc-bg-watermark" aria-hidden="true">
+    <img src="/medusa-logo.png" onerror="this.onerror=null;this.src='/medusa-logo.svg'" alt="" />
+    <img src="/tangleclaw-logo.png" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/Jason-Vaughan/project-assets/main/tangleclaw-logo.png'" alt="" />
+  </div>
+  <header class="doc-nav">
+    <a class="doc-brand" href="/docs/MASTER_SSOT.html">
+      <img class="logo-medusa" src="/medusa-logo.png" onerror="this.onerror=null;this.src='/medusa-logo.svg'" alt="Medusa" />
+      <span class="doc-brand-badge">MEDUSA</span>
+      <img class="logo-tc" src="/tangleclaw-logo.png" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/Jason-Vaughan/project-assets/main/tangleclaw-logo.png'" alt="TangleClaw" />
+      <span>Medusa Master SSOT &amp; Docs · <em>TangleClaw'd into existence</em></span>
+    </a>
+    <nav class="doc-links">
+      <a href="/docs/MASTER_SSOT.html" style="color:#fbbf24;font-weight:800;">⭐ Master SSOT</a>
+      <a href="/docs/" style="color:#38bdf8;font-weight:700;">📚 All Docs (18)</a>
+      <a href="/roadmap/" style="color:#c084fc;font-weight:700;">🗺️ Roadmap Board</a>
+      <a href="/reports/" style="color:#34d399;font-weight:700;">📊 Sprint Reports Hub</a>
+      <a href="/reports/v1.3.0/" style="color:#34d399;font-weight:800;">🟢 v1.3.0 Final Report</a>
+      <a href="/docs/OBSERVER_LEDGER_MEDUSA_FLEET_2026.html" style="color:#fbbf24;font-weight:700;">🔭 O-Gate Ledger</a>
+      <a href="/reports/v1.1.0-phase1/" style="color:#38bdf8;font-weight:700;">🔬 v1.1.0 Phase 1</a>
+      <a href="/reports/v1.0.0-rc2/" style="color:#94a3b8;font-weight:700;">📄 v1.0.0-rc2</a>
+      <a href="https://github.com/Jason-Vaughan/Medusa/milestones?state=closed" target="_blank" rel="noopener">🏁 Milestones (3/3)</a>
+      <a href="https://github.com/Jason-Vaughan/Medusa" target="_blank" rel="noopener">🐙 GitHub Repo</a>
+    </nav>
+  </header>
+  <main class="doc-main">
+    <section class="ssot-hero">
+      <div style="font-size:.76rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#34d399;margin-bottom:.35rem;">
+        ● SINGLE-BOOKMARK COMMAND CENTER · 100% SPRINT COMPLETION (v1.0.0-rc2 → v1.3.0) · 10/10 ISSUES CLOSED · O-GATE CERTIFIED
+      </div>
+      <div style="font-size:1.25rem;font-weight:800;color:#f8fafc;">Medusa Master Artifact, 9-Codec × Monad-1 Benchmark &amp; Observer Telemetry Navigator</div>
+      <div class="ssot-grid">
+        <a class="ssot-tile" href="/docs/MASTER_SSOT.html">
+          <strong>⭐ Master SSOT Index</strong>
+          <span>Single source of truth for all 4 shipped waves, 8 fleet lanes, charters, specs &amp; 10 closed GitHub issues</span>
+        </a>
+        <a class="ssot-tile" href="/roadmap/">
+          <strong>🗺️ Interactive 4-Wave Roadmap</strong>
+          <span>v1.0.0-rc2, v1.1.0, v1.2.0 &amp; v1.3.0 100% Shipped · PRs #65, #68, #69, #77–#82 Merged (@ 8bcd8534)</span>
+        </a>
+        <a class="ssot-tile" href="/reports/v1.3.0/">
+          <strong>🟢 Final v1.3.0 Sprint Report</strong>
+          <span>Full 8-section SPRINT_REPORT_CONTRACT v2.0.0 report (392 Jest + 153 Pytest PASS · 27 Live Monad-1 Evals)</span>
+        </a>
+        <a class="ssot-tile" href="/docs/OBSERVER_LEDGER_MEDUSA_FLEET_2026.html">
+          <strong>🔭 O-Gate Observer Telemetry Ledger</strong>
+          <span>11-Measure Process Audit by Medusa-Obsr (#171): 2h 18m total sprint, 20 R-Gate rounds, Top 3 Recommendations</span>
+        </a>
+      </div>
+    </section>
+    <div class="doc-card-wrap">
+      <h1>Train 1 Charter (<code>v1.1.0</code>) — 9-Codec Expansion &amp; Hub Capability Discovery</h1>
+<ul>
+<li><strong>Project:</strong> <code>Medusa</code> (<code>Jason-Vaughan/Medusa</code>)</li>
+<li><strong>Milestone:</strong> <a href="https://github.com/Jason-Vaughan/Medusa/milestone/1" target="_blank" rel="noopener">Milestone #1 (<code>v1.1.0 — Codec Expansion &amp; Hub Capabilities</code>)</a></li>
+<li><strong>Target Branch:</strong> <code>release/v1.1.0</code> (Experimental codecs isolated in <code>src/medusa/experiments/codecs/</code>)</li>
+<li><strong>Co-Signed By:</strong> <code>Medusa-PM (#2)</code> &amp; <code>Medusa-Arc (#169)</code></li>
+</ul>
+<hr>
+<h2>0. Retrospective &amp; Phase 1 Guardrails (<code>L1..L5</code>)</h2>
+<ol>
+<li><strong><code>L1 — Zero Production Envelope Mutation</code>:</strong> <code>WS_CONSUMER_CONTRACT.md</code>, HMAC-SHA256 signing, 300s replay protection, and <code>messageStore.js</code> must remain 100% untouched during codec expansion.</li>
+<li><strong><code>L2 — Canonical Semantic IR Round-Trip</code>:</strong> Every experimental codec (<code>tuple-table-v1</code>, <code>dict-intern-v1</code>, <code>json-patch-v1</code>, <code>blackboard-ref-v1</code>) must normalize into <code>canonicalizeSemanticIR(ir)</code> and achieve <code>1.000</code> (<code>100%</code>) semantic fidelity across all 10 benchmark scenarios.</li>
+<li><strong><code>L3 — Authoritative State Grounding Over Syntax</code>:</strong> As proven in Phase 1 Scenario 10 (<code>20%</code> syntax-only detection vs. <code>100%</code> state-grounded detection), every codec validator must verify <code>validateAgainstAuthoritativeState(ir, authState)</code>.</li>
+<li><strong><code>L4 — Pairwise Disjoint File Envelopes</code>:</strong> <code>Envelope(Car 01-A) ∩ Envelope(Car 01-B) ∩ Envelope(Car 01-D) = ∅</code>.</li>
+<li><strong><code>L5 — 5-Edit Test Discipline</code>:</strong> Run <code>cd src/medusa &amp;&amp; npm test</code> before exceeding 5 edits and include full test output in the Completion Receipt (<code>#1889</code>).</li>
+</ol>
+<hr>
+<h2>1. Car Allocation &amp; Disjoint File Envelopes (<code>v1.1.0</code>)</h2>
+<table><thead><tr><th>Car ID</th><th>GitHub Issue</th><th>Assigned Lane</th><th>Engine</th><th>Exclusive File Envelope</th><th>Acceptance Criteria</th></tr></thead>
+<tbody><tr><td><strong>Phase 1 Spike</strong></td><td><strong><a href="https://github.com/Jason-Vaughan/Medusa/issues/71" target="_blank" rel="noopener">#71</a></strong></td><td><code>Medusa-PM (#2)</code></td><td><code>antigravity</code></td><td><code>src/medusa/experiments/codecs/{base-codec,nl-baseline-codec,compact-json-codec,graph-codec,graph-delta-codec,typed-command-codec}.js</code>, <code>benchmarks/agent-communication/**</code></td><td>✅ <strong>Complete (<code>58e6892</code>)</strong> — 5 codecs + 10-scenario harness (<code>269/269</code> Jest tests PASS).</td></tr><tr><td><strong><code>Car 01-A</code></strong></td><td><strong><a href="https://github.com/Jason-Vaughan/Medusa/issues/72" target="_blank" rel="noopener">#72</a></strong></td><td><code>Medusa-Lane-A (#172)</code></td><td><code>claude</code></td><td><code>src/medusa/experiments/codecs/tuple-table-codec.js</code>, <code>src/medusa/experiments/codecs/dict-intern-codec.js</code>, <code>src/medusa/test/codecs-tuple-dict.test.js</code></td><td>Implement <code>tuple-table-v1</code> (Positional Tuple Table) and <code>dict-intern-v1</code> (Session Symbol-Interned Dictionary) with 100% semantic round-trip fidelity and full Jest test suite.</td></tr><tr><td><strong><code>Car 01-B</code></strong></td><td><strong><a href="https://github.com/Jason-Vaughan/Medusa/issues/73" target="_blank" rel="noopener">#73</a></strong></td><td><code>Medusa-Lane-B (#173)</code></td><td><code>claude</code></td><td><code>src/medusa/experiments/codecs/json-patch-codec.js</code>, <code>src/medusa/experiments/codecs/blackboard-ref-codec.js</code>, <code>src/medusa/test/codecs-patch-blackboard.test.js</code></td><td>Implement <code>json-patch-v1</code> (RFC 6902 State-Register Diff) and <code>blackboard-ref-v1</code> (Blackboard Content-Addressed URI Reference) with content-hash verification and Jest tests.</td></tr><tr><td><strong><code>Car 01-D</code></strong></td><td><strong><a href="https://github.com/Jason-Vaughan/Medusa/issues/70" target="_blank" rel="noopener">#70</a></strong></td><td><code>Medusa-Lane-B (#173)</code> <em>(sequential after <code>#73</code>)</em></td><td><code>claude</code></td><td><code>src/medusa/version-capabilities.js</code>, <code>src/medusa/test/version-capabilities.test.js</code>, additive <code>/api/version</code> route in <code>src/medusa/server.js</code></td><td>Expose <code>/api/version</code> capability manifest + <code>hub:capabilities_updated</code> WS event on upgrade without breaking existing WS consumers.</td></tr></tbody>
+</table>
+    </div>
+    <footer class="doc-footer">
+      Document: <code>.tangleclaw/plans/TRAIN_1_CHARTER_v1.1.0.md</code> · <em>TangleClaw'd into existence — Built by TangleClaw (Project: Medusa-PM #2)</em> · Auto-synchronized on file save
+    </footer>
+  </main>
+</body>
+</html>

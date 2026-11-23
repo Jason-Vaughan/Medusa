@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Medusa Sprint v1.0.0-rc2 — Production Hardening &amp; Reliability Report</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --bg-card: #0f172a;
+      --bg-card-alt: #131c31;
+      --border: #1e293b;
+      --border-hi: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --cyan: #38bdf8;
+      --green: #34d399;
+      --purple: #c084fc;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --indigo: #818cf8;
+    }
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-card-alt: #f1f5f9;
+      --border: #cbd5e1;
+      --border-hi: #94a3b8;
+      --text: #0f172a;
+      --text-muted: #475569;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at 15% 0%, #0f1f3d 0%, var(--bg) 45%);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88em;
+      background: rgba(148, 163, 184, 0.14);
+      padding: 0.12rem 0.38rem;
+      border-radius: 5px;
+      color: #e2e8f0;
+    }
+    .topnav {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(7, 11, 20, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 0.7rem 1.5rem;
+    }
+    .topnav-inner {
+      width: 100%; max-width: 1280px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 0.75rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.65rem; font-weight: 800; font-size: 1.02rem; color: var(--text); }
+    .brand img.logo-medusa {
+      width: 34px; height: 34px; border-radius: 8px; object-fit: contain;
+      background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.4); padding: 2px;
+    }
+    .brand img.logo-tc {
+      width: 30px; height: 30px; border-radius: 7px; object-fit: contain;
+    }
+    .brand-badge {
+      padding: 0.22rem 0.6rem; border-radius: 8px;
+      background: linear-gradient(135deg, var(--green), var(--cyan));
+      color: #070b14; font-weight: 900; display: flex; align-items: center; justify-content: center; font-size: 0.82rem;
+    }
+    .nav-links { display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.84rem; font-weight: 600; }
+    .nav-links a { color: var(--text-muted); transition: color 0.15s; }
+    .nav-links a:hover { color: var(--cyan); text-decoration: none; }
+    .nav-actions { display: flex; gap: 0.5rem; align-items: center; }
+    .tc-bg-watermark { position: fixed; inset: 0; z-index: 0; pointer-events: none; display: flex; align-items: center; justify-content: center; gap: 4vw; overflow: hidden; }
+    .tc-bg-watermark img { width: min(44vw, 520px); height: min(44vw, 520px); object-fit: contain; opacity: 0.065; filter: drop-shadow(0 0 48px rgba(56, 189, 248, 0.16)); user-select: none; -webkit-user-drag: none; }
+    .container { position: relative; z-index: 1; max-width: 1220px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    .hero {
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.96), rgba(30, 27, 75, 0.72));
+      border: 1px solid var(--border-hi); border-radius: 18px;
+      padding: 2.25rem 2rem; margin-bottom: 2rem;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.4);
+      color: var(--green); font-size: 0.76rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.05em;
+      padding: 0.28rem 0.75rem; border-radius: 999px; margin-bottom: 0.9rem;
+    }
+    .hero h1 { margin: 0 0 0.65rem; font-size: clamp(1.75rem, 3.2vw, 2.45rem); letter-spacing: -0.02em; line-height: 1.18; }
+    .hero-sub { margin: 0 0 1.4rem; color: #cbd5e1; font-size: 1.02rem; max-width: 980px; }
+    .meta-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.4rem; }
+    .meta-pill {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border-hi);
+      border-radius: 8px; padding: 0.35rem 0.7rem; font-size: 0.8rem; color: #cbd5e1;
+    }
+    .meta-pill span { color: var(--text-muted); font-weight: 600; margin-right: 0.25rem; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 0.45rem;
+      padding: 0.5rem 0.9rem; border-radius: 10px; font-size: 0.84rem; font-weight: 600;
+      border: 1px solid var(--border-hi); background: var(--bg-card); color: var(--text); cursor: pointer;
+    }
+    .btn-primary { background: linear-gradient(135deg, #0284c7, #2563eb); border-color: #38bdf8; color: #fff; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 1rem; }
+    .kpi-card {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border);
+      border-radius: 14px; padding: 1.1rem 1.2rem; position: relative; overflow: hidden;
+    }
+    .kpi-card::before {
+      content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, var(--cyan), var(--green));
+    }
+    .kpi-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 600; }
+    .kpi-value { font-size: 1.55rem; font-weight: 800; margin: 0.25rem 0 0.2rem; color: var(--text); letter-spacing: -0.02em; }
+    .kpi-value.cyan { color: var(--cyan); }
+    .kpi-value.green { color: var(--green); }
+    .kpi-value.purple { color: var(--purple); }
+    .kpi-value.amber { color: var(--amber); }
+    .kpi-sub { font-size: 0.82rem; color: #cbd5e1; }
+    .section {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 1.75rem; margin-bottom: 1.75rem;
+    }
+    .section-header {
+      display: flex; justify-content: space-between; align-items: flex-end;
+      flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border); padding-bottom: 0.85rem;
+    }
+    .section-title { margin: 0; font-size: 1.35rem; font-weight: 800; }
+    .section-desc { margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.9rem; }
+    .num {
+      display: inline-flex; align-items: center; justify-content: center;
+      background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.4);
+      color: var(--cyan); font-size: 0.82rem; padding: 0.12rem 0.5rem; border-radius: 6px; margin-right: 0.45rem;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 1.25rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+    .card, .subcard {
+      background: var(--bg-card-alt); border: 1px solid var(--border);
+      border-radius: 12px; padding: 1.25rem;
+    }
+    .card h3, .subcard h3 { margin: 0 0 0.75rem; font-size: 1.05rem; }
+    .subcard h4 { margin: 0 0 0.45rem; font-size: 0.96rem; color: var(--text); }
+    .subcard p { margin: 0; font-size: 0.85rem; color: var(--text-muted); }
+    .pillar-num { display: block; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--cyan); margin-bottom: 0.35rem; }
+    .bar-row { margin-bottom: 0.95rem; }
+    .bar-label-row { display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 0.3rem; gap: 0.5rem; }
+    .bar-track { width: 100%; height: 12px; background: #090d16; border-radius: 999px; overflow: hidden; display: flex; }
+    .bar-fill { height: 100%; }
+    .bar-fill.green { background: linear-gradient(90deg, #10b981, #34d399); }
+    .bar-fill.cyan { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+    .bar-fill.purple { background: linear-gradient(90deg, #7c3aed, #c084fc); }
+    .bar-fill.amber { background: linear-gradient(90deg, #d97706, #fbbf24); }
+    .bar-fill.rose { background: linear-gradient(90deg, #e11d48, #fb7185); }
+    .badge {
+      display: inline-flex; align-items: center; padding: 0.18rem 0.55rem;
+      border-radius: 999px; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.02em;
+    }
+    .badge-cyan, .badge-blue { background: rgba(56, 189, 248, 0.15); color: var(--cyan); border: 1px solid rgba(56, 189, 248, 0.35); }
+    .badge-green { background: rgba(52, 211, 153, 0.15); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.35); }
+    .badge-purple { background: rgba(192, 132, 252, 0.15); color: var(--purple); border: 1px solid rgba(192, 132, 252, 0.35); }
+    .badge-amber { background: rgba(251, 191, 36, 0.15); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.35); }
+    .badge-rose { background: rgba(251, 113, 133, 0.15); color: var(--rose); border: 1px solid rgba(251, 113, 133, 0.35); }
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; margin-bottom: 1.2rem; }
+    .filter-btns { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .filter-btn {
+      background: var(--bg-card-alt); border: 1px solid var(--border-hi); color: var(--text-muted);
+      padding: 0.42rem 0.8rem; border-radius: 8px; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    }
+    .filter-btn:hover, .filter-btn.active { background: rgba(56, 189, 248, 0.16); border-color: var(--cyan); color: var(--text); }
+    .search-input {
+      background: var(--bg-card-alt); border: 1px solid var(--border-hi); color: var(--text);
+      padding: 0.48rem 0.85rem; border-radius: 8px; font-size: 0.84rem; min-width: 250px;
+    }
+    .wave-card {
+      background: var(--bg-card-alt); border: 1px solid var(--border);
+      border-radius: 12px; padding: 1rem 1.15rem; margin-bottom: 0.9rem;
+    }
+    .wave-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.65rem; margin-bottom: 0.75rem; }
+    .wave-num { font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--cyan); }
+    .wave-title { margin: 0.1rem 0 0.15rem; font-size: 1rem; }
+    .wave-window { font-size: 0.78rem; color: var(--text-muted); }
+    .wave-meta { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .table-wrap { overflow-x: auto; }
+    .pr-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    .pr-table th, .pr-table td { padding: 0.52rem 0.65rem; text-align: left; border-top: 1px solid var(--border); vertical-align: top; }
+    .pr-table th { color: var(--text-muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; border-top: none; }
+    .issue-pill {
+      display: inline-block; padding: 0.1rem 0.45rem; border-radius: 6px;
+      background: rgba(56, 189, 248, 0.16); color: var(--cyan); font-weight: 700; font-size: 0.78rem;
+    }
+    .pm-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.85rem; }
+    .pm-item {
+      background: rgba(7, 11, 20, 0.55); border: 1px solid var(--border);
+      border-left: 4px solid var(--green); border-radius: 10px; padding: 0.85rem 1rem; font-size: 0.88rem;
+    }
+    .pm-item.warn { border-left: 4px solid var(--amber); }
+    .pm-item strong { display: block; margin-bottom: 0.25rem; font-size: 0.94rem; }
+    .report-list { display: flex; flex-direction: column; gap: 1.25rem; }
+    .report-card { background: var(--bg-card); border: 1px solid var(--border-hi); border-radius: 16px; padding: 1.6rem 1.75rem; transition: transform 0.15s, border-color 0.15s; }
+    .report-card:hover { border-color: var(--cyan); transform: translateY(-2px); }
+    .report-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.85rem; }
+    .report-title { margin: 0.25rem 0 0; font-size: 1.35rem; font-weight: 800; }
+    .meta-pills { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.85rem 0 1.15rem; }
+    .card-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding-top: 0.9rem; border-top: 1px solid var(--border); }
+    .url-box { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; color: var(--text-muted); }
+    .cta-btn { display: inline-flex; align-items: center; padding: 0.5rem 1rem; border-radius: 9px; background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; font-weight: 700; font-size: 0.85rem; }
+    footer { text-align: center; color: var(--text-muted); font-size: 0.82rem; padding: 2rem 1rem 1rem; border-top: 1px solid var(--border); margin-top: 2rem; }
+</style>
+</head>
+<body>
+  <div class="tc-bg-watermark" aria-hidden="true">
+    <img src="/medusa-logo.png" onerror="this.onerror=null;this.src='/medusa-logo.svg'" alt="" />
+    <img src="/tangleclaw-logo.png" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/Jason-Vaughan/project-assets/main/tangleclaw-logo.png'" alt="" />
+  </div>
+  <header class="topnav">
+    <div class="topnav-inner">
+      <div class="brand">
+        <img class="logo-medusa" src="/medusa-logo.png" onerror="this.onerror=null;this.src='/medusa-logo.svg'" alt="Medusa" />
+        <div class="brand-badge">MEDUSA</div>
+        <img class="logo-tc" src="/tangleclaw-logo.png" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/Jason-Vaughan/project-assets/main/tangleclaw-logo.png'" alt="TangleClaw" />
+        <div>
+          <div style="font-size:0.94rem;">Medusa Autonomous Sprint Report · <em>TangleClaw'd into existence</em></div>
+          <div style="font-size:0.72rem;color:var(--text-muted);font-weight:500;">v1.0.0-rc2 · “Dead-Letter Redelivery, Idempotent WS Replay Protection &amp; Unread Backlog” · 3 Issues Closed (#64, #66, #67)</div>
+        </div>
+      </div>
+      <nav class="nav-links">
+        <a href="/docs/MASTER_SSOT.html" style="color:var(--amber);font-weight:800;">⭐ Master SSOT</a>
+        <a href="/docs/" style="color:var(--cyan);font-weight:700;">📚 All Docs</a>
+        <a href="/reports/" style="color:var(--cyan);font-weight:700;">← All Reports</a>
+        <a href="/reports/v1.1.0-phase1/" style="color:var(--green);font-weight:700;">🔬 v1.1.0-phase1 Report</a>
+        <a href="/roadmap/" style="color:var(--purple);font-weight:700;">🗺️ Roadmap</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="btn" id="themeBtn" onclick="toggleTheme()">☀️ Light Mode</button>
+        <button class="btn btn-primary" onclick="window.print()">🖨️ Export PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="eyebrow">● SPRINT_REPORT_CONTRACT v2.0.0 · Wave 1 Shipped on main @ c360ef6</div>
+      <h1>v1.0.0-rc2: Dead-Letter Redelivery, Idempotent WS Replay Protection &amp; Unread Backlog Delivery</h1>
+      <p class="hero-sub">
+        Production reliability release eliminating lost messages during agent restarts and network retries across Medusa's WebSocket switchboard. Shipped Issues <code>#64</code> (<code>PR #65</code>), <code>#66</code> (<code>PR #68</code>), and <code>#67</code> (<code>PR #69</code>) with <strong>12/12 Jest suites (211/211 tests passing)</strong> and 100% <code>WS_CONSUMER_CONTRACT.md</code> parity.
+      </p>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Issues Closed</div>
+          <div class="kpi-value green">3 / 3 (100%)</div>
+          <div class="kpi-sub"><code>#64</code>, <code>#66</code>, <code>#67</code> closed via merged PRs <code>#65</code>, <code>#68</code>, <code>#69</code></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Test Suite Verification</div>
+          <div class="kpi-value cyan">211 / 211 PASS</div>
+          <div class="kpi-sub">12/12 Jest test suites green including <code>docs-parity.test.js</code></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Contract Parity</div>
+          <div class="kpi-value purple">100%</div>
+          <div class="kpi-sub"><code>WS_CONSUMER_CONTRACT.md</code> &amp; <code>CHANGELOG.md</code> updated in lockstep</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Post-Merge Defects</div>
+          <div class="kpi-value amber">0</div>
+          <div class="kpi-sub">Clean baseline for <code>v1.1.0</code> Codec Research Initiative (<code>#71</code>)</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title"><span class="num">01</span>Shipped PR Ledger (<code>v1.0.0-rc2</code>)</h2>
+          <p class="section-desc">All 3 reliability improvements merged cleanly to <code>main</code>.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="pr-table">
+          <thead>
+            <tr><th>Issue</th><th>PR</th><th>Merge Commit</th><th>Deliverable Summary</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a href="https://github.com/Jason-Vaughan/Medusa/issues/64" target="_blank"><span class="issue-pill">#64</span></a></td>
+              <td><a href="https://github.com/Jason-Vaughan/Medusa/pull/65" target="_blank">PR #65</a></td>
+              <td><code>24c94df</code></td>
+              <td>Deliver unread backlog automatically upon WebSocket <code>register</code> handshake.</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/Jason-Vaughan/Medusa/issues/66" target="_blank"><span class="issue-pill">#66</span></a></td>
+              <td><a href="https://github.com/Jason-Vaughan/Medusa/pull/68" target="_blank">PR #68</a></td>
+              <td><code>0dc774d</code></td>
+              <td>Re-deliver dead-lettered messages when recipient re-registers on WebSocket.</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/Jason-Vaughan/Medusa/issues/67" target="_blank"><span class="issue-pill">#67</span></a></td>
+              <td><a href="https://github.com/Jason-Vaughan/Medusa/pull/69" target="_blank">PR #69</a></td>
+              <td><code>c360ef6</code></td>
+              <td>Make direct-WS <code>message:send</code> idempotent by <code>message.id</code> instead of replay-striking network retries.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      Medusa Sprint Report <code>v1.0.0-rc2</code> · <em>TangleClaw'd into existence — Built by TangleClaw (Project: Medusa-PM #2)</em> ·
+      <a href="/docs/MASTER_SSOT.html">Master SSOT</a> · <a href="/roadmap/">Roadmap Board</a> · <a href="/reports/">All Sprint Reports</a>
+    </footer>
+  </main>
+  
+  <script>
+    function toggleTheme() {
+      const html = document.documentElement;
+      const next = html.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      html.setAttribute('data-theme', next);
+      const btn = document.getElementById('themeBtn');
+      if (btn) btn.textContent = next === 'light' ? '🌙 Dark Mode' : '☀️ Light Mode';
+    }
+    (function () {
+      const buttons = document.querySelectorAll('.filter-btn');
+      const search = document.getElementById('waveSearch');
+      const cards = document.querySelectorAll('.wave-card');
+      let currentFilter = 'all';
+      function applyFilters() {
+        const q = (search && search.value ? search.value : '').trim().toLowerCase();
+        cards.forEach(function (card) {
+          const cardTags = (card.getAttribute('data-tags') || '').split(/\s+/);
+          const cardSearch = ((card.getAttribute('data-search') || '') + ' ' + card.innerText).toLowerCase();
+          const matchTag = currentFilter === 'all' || cardTags.indexOf(currentFilter) !== -1;
+          const matchSearch = !q || cardSearch.indexOf(q) !== -1;
+          card.style.display = (matchTag && matchSearch) ? '' : 'none';
+        });
+      }
+      window.filterWaves = function (tag, btn) {
+        buttons.forEach(function (b) { b.classList.remove('active'); });
+        if (btn) btn.classList.add('active');
+        currentFilter = tag || 'all';
+        applyFilters();
+      };
+      window.searchWaves = function () { applyFilters(); };
+    })();
+  </script>
+
+</body>
+</html>

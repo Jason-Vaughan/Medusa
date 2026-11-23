@@ -3,6 +3,11 @@
 ## [Unreleased]
 
 ### Added
+- **Issue #76 (PR #82): Opt-In Experimental Codec Negotiation (`MedusaServer` & `MedusaClient`).** Added opt-in `codec`, `codecEnvelope`, and `canonicalMessage` negotiation on `POST /messages/direct` and `MedusaClient` with per-recipient stateful snapshot hydration (`symbolTable`, `baseState`, `baseGraph`, `artifacts`), SHA-256 blackboard digest verification (`store.put(value)`), workspace ID/name alias resolution (`recipientsMatch()`), post-encode structural validation, and 100% `#67` idempotency parity (#76).
+- **Issue #74 (PR #81): 9-Codec `CodecRegistry`, `LiveModelAdapter`, and 27-Call Live Monad-1 Evaluation Matrix.** Registered all 9 pluggable A2A codecs (`nl-baseline-v1` through `blackboard-ref-v1`) in `CodecRegistry`, expanded the 10-scenario benchmark harness (`49` messages), and evaluated all 9 codecs live against Monad-1's open-weight Ollama models (`qwen3-coder-next:q4_K_M` `9/9 100%`, `qwen3.6:35b-a3b (think: false)` `9/9 100%`, `gpt-oss:120b` `7/9 77.8%`) (#74).
+- **Issue #70 (PR #80): Hub Version & Capability Manifest and `hub.version_updated` Broadcast.** Exposed `version`, `protocolVersion`, `gitSha`, `startedAt`, and `capabilities` on `GET /version`, `GET /health`, and WebSocket `registered`, and added automatic `hub.version_updated` broadcast with `capabilityDelta` (`added`, `removed`, `changed`) (#70).
+- **Issue #72 (PR #79): Positional Tuple Table (`tuple-table-v1`) & Session Symbol-Interned (`dict-intern-v1`) Codecs.** Implemented `TupleTableCodec` and `DictionaryInternCodec` with atomic `SharedSymbolTable` batch rollback and marker escaping (#72).
+- **Issue #73 (PR #78): Flat State-Register Diff (`json-patch-v1`) & Blackboard Artifact-Reference (`blackboard-ref-v1`) Codecs.** Implemented `JsonPatchDeltaCodec` and `BlackboardRefCodec` with pre-commit `target_hash` verification and prototype-pollution path guards (#73).
 - **Issue #67: Durable Send Idempotency & Receipt Reconciliation.** Added caller-supplied `idempotencyKey` support to `POST /messages/direct`, atomic persistence of `offlineQueues` and `idempotencyRecords` across Hub restarts and session clear/relaunch handoffs, `409 IDEMPOTENCY_KEY_CONFLICT` refusal on mismatched recipient/payload reuse, and read-only receipt reconciliation via `GET /messages/receipts/:idempotencyKey` (#67).
 
 ### Fixed
@@ -10,6 +15,8 @@
 - **Issue #64: Preserve Hub Message ID Across A2A Propagation.** Stored the A2A ledger identifier on `msgPayload.a2aId` instead of overwriting `msgPayload.id` in `POST /messages/direct`, preventing ACK and idempotency ID mismatches (#64).
 
 ### Internal
+- **Issue #75 (PR #77): TangleClaw Aider & Monad-1 Open-Weight Integration Feedback Report.** Executed Suite A & Suite B `EditBlockCoder` (`SEARCH/REPLACE`) benchmarks across `qwen3-coder-next:q4_K_M`, `qwen3.6:35b-a3b`, and `gpt-oss:120b` (`docs/research/TANGLECLAW_AIDER_INTEGRATION_FEEDBACK.md`) and filed `TangleClaw#2961` (#75).
+- **Epic #71 Closeout & `O-Gate` Observer Telemetry Ledger (`OBSERVER_LEDGER_MEDUSA_FLEET_2026.md`).** Captured full 11-measure sprint process & timing audit (`2h 18m 13s` total wall-clock across 6 PRs, `37m 03s` median PR open-to-merge, `20` `R-Gate` review rounds, `0` merge conflicts), updated `MASTER_SSOT.md`, `ROADMAP.md`, `/roadmap/`, `/docs/`, and `/reports/v1.3.0/` (`SPRINT_REPORT_CONTRACT v2.0.0`), and closed Milestones `#1`, `#2`, and `#3` (#71).
 - **Issue #71: Agent-to-Agent Communication Research Framework & Benchmark Suite (`experiment/agent-communication-protocols`).** Added isolated experimental codec framework (`src/medusa/experiments/codecs/`), implementations of `nl-baseline-v1`, `compact-json-v1`, `graph-v1`, `graph-delta-v1`, and `typed-cmd-v1`, direct latent communication feasibility analysis (`docs/research/AGENT_COMMUNICATION_RESEARCH.md`), TangleClaw integration specification (`docs/research/TANGLECLAW_CODEC_INTEGRATION_SPEC.md`), and a reproducible 10-scenario benchmark harness (`benchmarks/agent-communication/`) with 17 unit tests (#71).
 
 ## [1.0.0-rc2] - 2026-08-16

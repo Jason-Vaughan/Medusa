@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>TangleClaw + Aider &amp; Open-Weight Integration Feedback Report (GitHub Issue #75) · Medusa Master SSOT &amp; Documentation Portal</title>
+  <style>
+  :root {
+    --bg: #070b14;
+    --bg-card: #0f172a;
+    --bg-card-alt: #131c31;
+    --border: #1e293b;
+    --border-hi: #334155;
+    --text: #f8fafc;
+    --text-muted: #94a3b8;
+    --cyan: #38bdf8;
+    --green: #34d399;
+    --purple: #c084fc;
+    --amber: #fbbf24;
+    --rose: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    background: radial-gradient(circle at 15% 0%, #0f1f3d 0%, var(--bg) 45%);
+    color: var(--text);
+    line-height: 1.62;
+    min-height: 100vh;
+  }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .tc-bg-watermark {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4vw;
+    overflow: hidden;
+  }
+  .tc-bg-watermark img {
+    width: min(44vw, 520px);
+    height: min(44vw, 520px);
+    object-fit: contain;
+    opacity: 0.065;
+    filter: drop-shadow(0 0 48px rgba(56, 189, 248, 0.16));
+    user-select: none;
+  }
+  .doc-nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(7, 11, 20, 0.9);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0.7rem 1.4rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .doc-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 800;
+    font-size: 0.96rem;
+    color: var(--text);
+  }
+  .doc-brand:hover { text-decoration: none; }
+  .doc-brand img.logo-medusa {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    object-fit: contain;
+    background: rgba(52, 211, 153, 0.12);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+    padding: 2px;
+  }
+  .doc-brand img.logo-tc {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    object-fit: contain;
+  }
+  .doc-brand-badge {
+    padding: 0.18rem 0.55rem;
+    border-radius: 7px;
+    background: linear-gradient(135deg, var(--green), var(--cyan));
+    color: #070b14;
+    font-weight: 900;
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+  }
+  .doc-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.95rem;
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+  .doc-links a { color: var(--text-muted); }
+  .doc-links a:hover { color: var(--cyan); text-decoration: none; }
+  .doc-main {
+    position: relative;
+    z-index: 1;
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 4rem;
+  }
+  .ssot-hero {
+    background: linear-gradient(145deg, rgba(15, 23, 42, 0.96), rgba(30, 27, 75, 0.72));
+    border: 1px solid var(--border-hi);
+    border-radius: 16px;
+    padding: 1.5rem 1.75rem;
+    margin-bottom: 1.75rem;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.4);
+  }
+  .ssot-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .ssot-tile {
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid var(--border-hi);
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .ssot-tile:hover {
+    border-color: var(--cyan);
+    transform: translateY(-2px);
+    text-decoration: none;
+  }
+  .ssot-tile strong { color: var(--text); font-size: 0.95rem; }
+  .ssot-tile span { color: var(--text-muted); font-size: 0.8rem; }
+  .doc-card-wrap {
+    background: var(--bg-card);
+    border: 1px solid var(--border-hi);
+    border-radius: 16px;
+    padding: 2rem 2.2rem;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  }
+  h1, h2, h3, h4 { color: var(--text); line-height: 1.28; }
+  h1 { font-size: 1.85rem; margin-top: 0; border-bottom: 1px solid var(--border); padding-bottom: 0.65rem; }
+  h2 { font-size: 1.35rem; margin-top: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.4rem; color: var(--cyan); }
+  h3 { font-size: 1.1rem; margin-top: 1.4rem; color: var(--green); }
+  p, li { color: #dbeafe; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.86em;
+    background: rgba(148, 163, 184, 0.16);
+    padding: 0.12rem 0.38rem;
+    border-radius: 5px;
+    color: #f1f5f9;
+  }
+  pre {
+    background: #050811;
+    border: 1px solid var(--border-hi);
+    border-radius: 10px;
+    padding: 1rem 1.15rem;
+    overflow-x: auto;
+  }
+  pre code { background: none; padding: 0; color: #e2e8f0; }
+  blockquote {
+    margin: 1rem 0;
+    padding: 0.85rem 1.15rem;
+    border-left: 4px solid var(--cyan);
+    background: rgba(56, 189, 248, 0.08);
+    border-radius: 0 10px 10px 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.15rem 0;
+    font-size: 0.88rem;
+    background: var(--bg-card-alt);
+    border: 1px solid var(--border-hi);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  th, td {
+    padding: 0.6rem 0.75rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--cyan);
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 0.76rem;
+    letter-spacing: 0.04em;
+  }
+  tr:last-child td { border-bottom: none; }
+  hr { border: 0; border-top: 1px solid var(--border-hi); margin: 1.75rem 0; }
+  .doc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 1rem;
+    margin-top: 1.25rem;
+  }
+  .doc-card {
+    background: var(--bg-card-alt);
+    border: 1px solid var(--border-hi);
+    border-radius: 12px;
+    padding: 1.1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .doc-card:hover { border-color: var(--cyan); text-decoration: none; }
+  .doc-card strong { color: var(--text); font-size: 1rem; }
+  .doc-card span { color: var(--text-muted); font-size: 0.83rem; }
+  .doc-footer {
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+  }
+</style>
+</head>
+<body>
+  <div class="tc-bg-watermark" aria-hidden="true">
+    <img src="/medusa-logo.png" onerror="this.onerror=null;this.src='/medusa-logo.svg'" alt="" />
+    <img src="/tangleclaw-logo.png" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/Jason-Vaughan/project-assets/main/tangleclaw-logo.png'" alt="" />
+  </div>
+  <header class="doc-nav">
+    <a class="doc-brand" href="/docs/MASTER_SSOT.html">
+      <img class="logo-medusa" src="/medusa-logo.png" onerror="this.onerror=null;this.src='/medusa-logo.svg'" alt="Medusa" />
+      <span class="doc-brand-badge">MEDUSA</span>
+      <img class="logo-tc" src="/tangleclaw-logo.png" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/Jason-Vaughan/project-assets/main/tangleclaw-logo.png'" alt="TangleClaw" />
+      <span>Medusa Master SSOT &amp; Docs · <em>TangleClaw'd into existence</em></span>
+    </a>
+    <nav class="doc-links">
+      <a href="/docs/MASTER_SSOT.html" style="color:#fbbf24;font-weight:800;">⭐ Master SSOT</a>
+      <a href="/docs/" style="color:#38bdf8;font-weight:700;">📚 All Docs (18)</a>
+      <a href="/roadmap/" style="color:#c084fc;font-weight:700;">🗺️ Roadmap Board</a>
+      <a href="/reports/" style="color:#34d399;font-weight:700;">📊 Sprint Reports Hub</a>
+      <a href="/reports/v1.3.0/" style="color:#34d399;font-weight:800;">🟢 v1.3.0 Final Report</a>
+      <a href="/docs/OBSERVER_LEDGER_MEDUSA_FLEET_2026.html" style="color:#fbbf24;font-weight:700;">🔭 O-Gate Ledger</a>
+      <a href="/reports/v1.1.0-phase1/" style="color:#38bdf8;font-weight:700;">🔬 v1.1.0 Phase 1</a>
+      <a href="/reports/v1.0.0-rc2/" style="color:#94a3b8;font-weight:700;">📄 v1.0.0-rc2</a>
+      <a href="https://github.com/Jason-Vaughan/Medusa/milestones?state=closed" target="_blank" rel="noopener">🏁 Milestones (3/3)</a>
+      <a href="https://github.com/Jason-Vaughan/Medusa" target="_blank" rel="noopener">🐙 GitHub Repo</a>
+    </nav>
+  </header>
+  <main class="doc-main">
+    <section class="ssot-hero">
+      <div style="font-size:.76rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#34d399;margin-bottom:.35rem;">
+        ● SINGLE-BOOKMARK COMMAND CENTER · 100% SPRINT COMPLETION (v1.0.0-rc2 → v1.3.0) · 10/10 ISSUES CLOSED · O-GATE CERTIFIED
+      </div>
+      <div style="font-size:1.25rem;font-weight:800;color:#f8fafc;">Medusa Master Artifact, 9-Codec × Monad-1 Benchmark &amp; Observer Telemetry Navigator</div>
+      <div class="ssot-grid">
+        <a class="ssot-tile" href="/docs/MASTER_SSOT.html">
+          <strong>⭐ Master SSOT Index</strong>
+          <span>Single source of truth for all 4 shipped waves, 8 fleet lanes, charters, specs &amp; 10 closed GitHub issues</span>
+        </a>
+        <a class="ssot-tile" href="/roadmap/">
+          <strong>🗺️ Interactive 4-Wave Roadmap</strong>
+          <span>v1.0.0-rc2, v1.1.0, v1.2.0 &amp; v1.3.0 100% Shipped · PRs #65, #68, #69, #77–#82 Merged (@ 8bcd8534)</span>
+        </a>
+        <a class="ssot-tile" href="/reports/v1.3.0/">
+          <strong>🟢 Final v1.3.0 Sprint Report</strong>
+          <span>Full 8-section SPRINT_REPORT_CONTRACT v2.0.0 report (392 Jest + 153 Pytest PASS · 27 Live Monad-1 Evals)</span>
+        </a>
+        <a class="ssot-tile" href="/docs/OBSERVER_LEDGER_MEDUSA_FLEET_2026.html">
+          <strong>🔭 O-Gate Observer Telemetry Ledger</strong>
+          <span>11-Measure Process Audit by Medusa-Obsr (#171): 2h 18m total sprint, 20 R-Gate rounds, Top 3 Recommendations</span>
+        </a>
+      </div>
+    </section>
+    <div class="doc-card-wrap">
+      <h1>TangleClaw + Aider &amp; Open-Weight Integration Feedback Report (GitHub Issue #75)</h1>
+<ul>
+<li><strong>Parent Research Epic:</strong> <a href="https://github.com/Jason-Vaughan/Medusa/issues/71" target="_blank" rel="noopener">Medusa#71 (<code>experiment/agent-communication-protocols</code>)</a></li>
+<li><strong>Child Issue:</strong> <a href="https://github.com/Jason-Vaughan/Medusa/issues/75" target="_blank" rel="noopener">Medusa#75 — TangleClaw Aider &amp; Open-Weight Integration Feedback Report</a></li>
+<li><strong>Upstream TangleClaw Bug Filed:</strong> <a href="https://github.com/Jason-Vaughan/TangleClaw/issues/2961" target="_blank" rel="noopener">Jason-Vaughan/TangleClaw#2961</a> <em>(Triaged onto TangleClaw Milestone #62 <code>v5.74.0</code> by <code>TC-Lane-PM</code>)</em></li>
+<li><strong>Evaluated Lane:</strong> <code>Medusa-Lane-C</code> (<code>Project #174</code>, Sessions <code>#1621</code> &amp; <code>#1627</code>, Engine: <code>aider 0.86.2</code>, Host: <code>http://monad-1.tail123678.ts.net:11435</code>)</li>
+</ul>
+<hr>
+<h2>1. Empirical Monad-1 Open-Weight Model &amp; Aider <code>SEARCH/REPLACE</code> Evaluation (<code>http://monad-1.tail123678.ts.net:11435</code>)</h2>
+<h3>1.1 Controlled Benchmarks Executed Across All Three Models</h3>
+<p>We executed two controlled, reproducible evaluations across all three open-weight models on Monad-1 (<code>http://monad-1.tail123678.ts.net:11435/api/chat</code>, <code>temperature: 0</code>), in addition to 3 live multi-file Aider repository turns on <code>Medusa-Lane-C (#174)</code>:</p>
+<ol>
+<li><strong>Suite A — Controlled Fenced Code + JSDoc Generation (<code>monad1-benchmark-receipt-v1</code>, 4 runs, <code>num_predict: 180</code>):</strong> Measures raw decode throughput (<code>tok/s</code>), prompt/completion token counts (<code>prompt_eval_count</code>, <code>eval_count</code>), and end-to-end completion duration (<code>evalDurationMs</code>) for generating a JSDoc-documented <code>add(a, b)</code> function.</li>
+<li><strong>Suite B — Controlled Aider <code>edit-format: diff</code> (<code>SEARCH/REPLACE</code>) Block Parsing &amp; Patch Application (<code>monad1-aider-editblock-receipt-v1</code>, 4 runs):</strong> Prompts each model in Aider's <code>diff</code> (<code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; SEARCH</code> / <code>=======</code> / <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt; REPLACE</code>) edit format against a buggy <code>math.js</code> (<code>return a - b;</code>) and verifies the raw model output through Aider 0.86.2's actual parser and patcher (<code>aider.coders.editblock_coder.find_original_update_blocks</code> and <code>do_replace</code>).</li>
+</ol>
+<table><thead><tr><th>Model Identifier</th><th>Suite / Setting</th><th>Prompt Tokens</th><th>Completion Tokens (<code>eval_count</code>)</th><th>Eval Duration (<code>evalDurationMs</code>)</th><th>Decode Rate (<code>tok/s</code>)</th><th>Aider <code>find_original_update_blocks</code> + <code>do_replace</code> Result</th><th>Empirical Analysis</th></tr></thead>
+<tbody><tr><td><strong><code>ollama_chat/gpt-oss:120b</code></strong></td><td>Suite B (<code>diff</code>, <code>num_predict: 220</code>)</td><td><code>160</code></td><td><code>220</code></td><td><code>8,579 ms</code></td><td><code>25.64 tok/s</code></td><td><strong>FAILED</strong> (<code>0</code> edits parsed; <code>ValueError: Expected &gt;&gt;&gt;&gt;&gt;&gt;&gt; REPLACE</code>)</td><td>Consumed ~132 internal reasoning tokens before emitting <code>message.content</code>, truncating mid-<code>REPLACE</code> block at <code>@param {number} a - The first addend</code>.</td></tr><tr><td><strong><code>ollama_chat/gpt-oss:120b</code></strong></td><td>Suite B (<code>diff</code>, <code>num_predict: 600</code>)</td><td><code>160</code></td><td><code>288</code></td><td><code>11,171 ms</code></td><td><code>25.78 tok/s</code></td><td><strong>APPLIED (<code>1</code> edit)</strong></td><td>With a 600-token cap (<code>~200</code> thinking + <code>88</code> visible tokens), emitted a valid <code>SEARCH/REPLACE</code> block that <code>do_replace</code> applied cleanly in <code>11,171 ms</code> eval duration.</td></tr><tr><td><strong><code>ollama_chat/qwen3-coder-next:q4_K_M</code></strong></td><td>Suite B (<code>diff</code>, <code>num_predict: 220</code>)</td><td><code>100</code></td><td><code>88</code></td><td><code>3,132 ms</code></td><td><code>28.10 tok/s</code></td><td><strong>APPLIED (<code>1</code> edit)</strong></td><td><strong>3.57x shorter end-to-end eval duration than <code>gpt-oss:120b (num_predict: 600)</code> (<code>3,132 ms</code> vs <code>11,171 ms</code>)</strong> and <strong>2.74x shorter than <code>gpt-oss:120b (num_predict: 220)</code> (<code>3,132 ms</code> vs <code>8,579 ms</code>)</strong> because it emits the exact 88-token <code>SEARCH/REPLACE</code> block directly at <code>28.10 tok/s</code> with zero wasted reasoning tokens.</td></tr><tr><td><strong><code>ollama_chat/qwen3.6:35b-a3b</code></strong></td><td>Suite A (<code>think: true</code>, <code>num_predict: 180</code>)</td><td><code>39</code></td><td><code>180</code></td><td><code>8,232 ms</code></td><td><code>21.87 tok/s</code></td><td><strong>FAILED</strong> (<code>content: &quot;&quot;</code>)</td><td>Under default <code>think: true</code> with a 180-token cap, spent all 180 tokens inside <code>message.thinking</code> and returned empty <code>message.content</code>.</td></tr><tr><td><strong><code>ollama_chat/qwen3.6:35b-a3b</code></strong></td><td>Suite B (<code>diff</code>, <code>think: false</code>, <code>num_predict: 220</code>)</td><td><code>112</code></td><td><code>101</code></td><td><code>2,986 ms</code></td><td><code>33.83 tok/s</code></td><td><strong>APPLIED (<code>1</code> edit)</strong></td><td>With <code>think: false</code>, achieved the <strong>highest decode rate (<code>33.83 tok/s</code>)</strong> and <strong>shortest end-to-end eval duration (<code>2,986 ms</code>, <code>3,379 ms</code> warm wall-clock)</strong>, applying the <code>SEARCH/REPLACE</code> patch cleanly on the first attempt.</td></tr></tbody>
+</table>
+<blockquote><p style="margin:.3rem 0;"><strong>Note on Decode Rate (<code>tok/s</code>) vs. End-to-End Task Completion Duration (<code>evalDurationMs</code>):</strong> Per-token generation speeds across the three models are comparable (<code>25.64–25.94 tok/s</code> on <code>gpt-oss:120b</code>, <code>24.06–28.10 tok/s</code> on <code>qwen3-coder-next:q4_K_M</code>, and <code>17.07–33.83 tok/s</code> on <code>qwen3.6:35b-a3b</code>). The <strong>2.45x–3.57x reduction in end-to-end completion time</strong> on <code>qwen3-coder-next:q4_K_M</code> and <code>qwen3.6:35b-a3b (think: false)</code> comes from <strong>token efficiency</strong>: <code>qwen3-coder-next:q4_K_M</code> completes the task in <code>68–88</code> tokens with zero hidden thinking overhead, whereas <code>gpt-oss:120b</code> generates <code>180–288</code> total tokens (<code>~130–200</code> reasoning tokens + <code>88</code> visible tokens) for the identical edit.</p></blockquote>
+<h3>1.2 Verbatim Suite A &amp; Suite B Benchmark Receipts (<code>monad1-benchmark-receipt-v1</code>)</h3>
+<pre><code>{
+  &quot;schema&quot;: &quot;monad1-benchmark-receipt-v1&quot;,
+  &quot;endpoint&quot;: &quot;http://monad-1.tail123678.ts.net:11435/api/chat&quot;,
+  &quot;prompt&quot;: &quot;Write a JavaScript function add(a, b) with a JSDoc comment that returns a + b. Return ONLY a fenced javascript code block.&quot;,
+  &quot;runs&quot;: [
+    {
+      &quot;model&quot;: &quot;gpt-oss:120b&quot;,
+      &quot;wallMs&quot;: 322916,
+      &quot;promptEvalCount&quot;: 97,
+      &quot;evalCount&quot;: 180,
+      &quot;evalDurationMs&quot;: 6938,
+      &quot;tokPerSec&quot;: 25.94,
+      &quot;hasJsDoc&quot;: true,
+      &quot;contentPreview&quot;: &quot;```javascript /** * Adds two numbers. * * @param {number} a - The first number. * @param {number} b - The second number. * @returns {number}&quot;
+    },
+    {
+      &quot;model&quot;: &quot;qwen3-coder-next:q4_K_M&quot;,
+      &quot;wallMs&quot;: 48235,
+      &quot;promptEvalCount&quot;: 37,
+      &quot;evalCount&quot;: 68,
+      &quot;evalDurationMs&quot;: 2826,
+      &quot;tokPerSec&quot;: 24.06,
+      &quot;hasJsDoc&quot;: true,
+      &quot;contentPreview&quot;: &quot;```javascript /** * Adds two numbers together. * @param {number} a - The first number to add. * @param {number} b - The second number to add&quot;
+    },
+    {
+      &quot;model&quot;: &quot;qwen3.6:35b-a3b&quot;,
+      &quot;think&quot;: true,
+      &quot;wallMs&quot;: 32253,
+      &quot;promptEvalCount&quot;: 39,
+      &quot;evalCount&quot;: 180,
+      &quot;evalDurationMs&quot;: 8232,
+      &quot;tokPerSec&quot;: 21.87,
+      &quot;hasJsDoc&quot;: false,
+      &quot;contentPreview&quot;: &quot;&quot;
+    },
+    {
+      &quot;model&quot;: &quot;qwen3.6:35b-a3b&quot;,
+      &quot;think&quot;: false,
+      &quot;wallMs&quot;: 4926,
+      &quot;promptEvalCount&quot;: 41,
+      &quot;evalCount&quot;: 73,
+      &quot;evalDurationMs&quot;: 4276,
+      &quot;tokPerSec&quot;: 17.07,
+      &quot;hasJsDoc&quot;: true,
+      &quot;contentPreview&quot;: &quot;```javascript /** * Adds two numbers together. * @param {number} a - The first number. * @param {number} b - The second number. * @returns {&quot;
+    }
+  ],
+  &quot;editBlockOriginalFile&quot;: &quot;function add(a, b) {\n  return a - b;\n}\n&quot;,
+  &quot;editBlockRuns&quot;: [
+    {
+      &quot;model&quot;: &quot;gpt-oss:120b&quot;,
+      &quot;think&quot;: null,
+      &quot;numPredict&quot;: 220,
+      &quot;wallMs&quot;: 9952,
+      &quot;promptEvalCount&quot;: 160,
+      &quot;evalCount&quot;: 220,
+      &quot;evalDurationMs&quot;: 8579,
+      &quot;tokPerSec&quot;: 25.64,
+      &quot;parsedEditsCount&quot;: 0,
+      &quot;editAppliedCleanly&quot;: false,
+      &quot;parseError&quot;: &quot;^^^ Expected `&gt;&gt;&gt;&gt;&gt;&gt;&gt; REPLACE` or `=======`&quot;,
+      &quot;rawResponse&quot;: &quot;math.js\n```javascript\n&lt;&lt;&lt;&lt;&lt;&lt;&lt; SEARCH\nfunction add(a, b) {\n  return a - b;\n}\n=======\n/**\n * Adds two numbers together.\n *\n * @param {number} a - The first addend&quot;,
+      &quot;appliedFileResult&quot;: null
+    },
+    {
+      &quot;model&quot;: &quot;gpt-oss:120b&quot;,
+      &quot;think&quot;: null,
+      &quot;numPredict&quot;: 600,
+      &quot;wallMs&quot;: 11571,
+      &quot;promptEvalCount&quot;: 160,
+      &quot;evalCount&quot;: 288,
+      &quot;evalDurationMs&quot;: 11171,
+      &quot;tokPerSec&quot;: 25.78,
+      &quot;parsedEditsCount&quot;: 1,
+      &quot;editAppliedCleanly&quot;: true,
+      &quot;parseError&quot;: null,
+      &quot;rawResponse&quot;: &quot;math.js\n```javascript\n&lt;&lt;&lt;&lt;&lt;&lt;&lt; SEARCH\nfunction add(a, b) {\n  return a - b;\n}\n=======\n/**\n * Adds two numbers.\n *\n * @param {number} a - First operand.\n * @param {number} b - Second operand.\n * @returns {number} Sum of a and b.\n */\nfunction add(a, b) {\n  return a + b;\n}\n&gt;&gt;&gt;&gt;&gt;&gt;&gt; REPLACE\n```&quot;,
+      &quot;appliedFileResult&quot;: &quot;/**\n * Adds two numbers.\n *\n * @param {number} a - First operand.\n * @param {number} b - Second operand.\n * @returns {number} Sum of a and b.\n */\nfunction add(a, b) {\n  return a + b;\n}\n&quot;
+    },
+    {
+      &quot;model&quot;: &quot;qwen3-coder-next:q4_K_M&quot;,
+      &quot;think&quot;: null,
+      &quot;numPredict&quot;: 220,
+      &quot;wallMs&quot;: 24372,
+      &quot;promptEvalCount&quot;: 100,
+      &quot;evalCount&quot;: 88,
+      &quot;evalDurationMs&quot;: 3132,
+      &quot;tokPerSec&quot;: 28.1,
+      &quot;parsedEditsCount&quot;: 1,
+      &quot;editAppliedCleanly&quot;: true,
+      &quot;parseError&quot;: null,
+      &quot;rawResponse&quot;: &quot;math.js\n```javascript\n&lt;&lt;&lt;&lt;&lt;&lt;&lt; SEARCH\nfunction add(a, b) {\n  return a - b;\n}\n=======\n/**\n * Adds two numbers together.\n * @param {number} a - The first number.\n * @param {number} b - The second number.\n * @returns {number} The sum of a and b.\n */\nfunction add(a, b) {\n  return a + b;\n}\n&gt;&gt;&gt;&gt;&gt;&gt;&gt; REPLACE\n```&quot;,
+      &quot;appliedFileResult&quot;: &quot;/**\n * Adds two numbers together.\n * @param {number} a - The first number.\n * @param {number} b - The second number.\n * @returns {number} The sum of a and b.\n */\nfunction add(a, b) {\n  return a + b;\n}\n&quot;
+    },
+    {
+      &quot;model&quot;: &quot;qwen3.6:35b-a3b&quot;,
+      &quot;think&quot;: false,
+      &quot;numPredict&quot;: 220,
+      &quot;wallMs&quot;: 3379,
+      &quot;promptEvalCount&quot;: 112,
+      &quot;evalCount&quot;: 101,
+      &quot;evalDurationMs&quot;: 2986,
+      &quot;tokPerSec&quot;: 33.83,
+      &quot;parsedEditsCount&quot;: 1,
+      &quot;editAppliedCleanly&quot;: true,
+      &quot;parseError&quot;: null,
+      &quot;rawResponse&quot;: &quot;math.js\n```javascript\n&lt;&lt;&lt;&lt;&lt;&lt;&lt; SEARCH\nfunction add(a, b) {\n  return a - b;\n}\n=======\n/**\n * Adds two numbers together.\n * @param {number} a - The first number.\n * @param {number} b - The second number.\n * @returns {number} The sum of a and b.\n */\nfunction add(a, b) {\n  return a + b;\n}\n&gt;&gt;&gt;&gt;&gt;&gt;&gt; REPLACE\n```&quot;,
+      &quot;appliedFileResult&quot;: &quot;/**\n * Adds two numbers together.\n * @param {number} a - The first number.\n * @param {number} b - The second number.\n * @returns {number} The sum of a and b.\n */\nfunction add(a, b) {\n  return a + b;\n}\n&quot;
+    }
+  ]
+}</code></pre>
+<h3>1.3 Model Selection Recommendation for TangleClaw + Monad-1</h3>
+<ol>
+<li><strong>Upgrade default <code>~/.aider.conf.yml</code> model</strong> from <code>ollama_chat/gpt-oss:120b</code> to <strong><code>ollama_chat/qwen3-coder-next:q4_K_M</code></strong> for Builder/Coder lanes (<code>edit-format: diff</code>): it passed <code>EditBlockCoder</code> <code>SEARCH/REPLACE</code> parsing within an 88-token budget (<code>3,132 ms</code> eval duration, <code>28.10 tok/s</code>) without requiring an inflated <code>num_predict</code> cap for internal thinking tokens.</li>
+<li><strong>Use <code>ollama_chat/qwen3.6:35b-a3b</code> with <code>think: false</code></strong> (<code>2,986 ms</code> eval duration, <code>33.83 tok/s</code>, <code>101</code> tokens) for rapid verification and structured state-delta evaluation; do <strong>not</strong> run <code>qwen3.6:35b-a3b</code> or <code>gpt-oss:120b</code> under tight <code>num_predict</code> caps (<code>&lt;= 220</code> tokens) with thinking enabled, as internal reasoning tokens truncate the <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt; REPLACE</code> marker.</li>
+<li><strong>Retain <code>ollama_chat/gpt-oss:120b</code></strong> with <code>num_predict &gt;= 600</code> (<code>11,171 ms</code> eval duration, <code>288</code> tokens) as a heavy reasoning baseline.</li>
+</ol>
+<hr>
+<h2>2. Empirical Verification of <code>.tangleclaw/aider-conventions.md</code> Injection (<code>#2439</code>)</h2>
+<p>We inspected <code>/Users/jasonvaughan/Documents/Projects/Medusa-Lane-C/.tangleclaw/aider-conventions.md</code> and verified how <code>aider 0.86.2</code> (<code>/Users/jasonvaughan/.local/share/uv/tools/aider-chat/bin/python</code>) loads it:</p>
+<ol>
+<li><strong>File Presence on Disk:</strong> TangleClaw generated <code>/Users/jasonvaughan/Documents/Projects/Medusa-Lane-C/.tangleclaw/aider-conventions.md</code> (<code>1,739 bytes</code>, containing project rules: update <code>CHANGELOG.md</code>, JSDoc on all functions, write tests alongside implementation, PortHub rules).</li>
+<li><strong>Live Launch Behavior Observed on <code>Medusa-Lane-C</code> (<code>#1627</code>):</strong> When TangleClaw launched <code>Medusa-Lane-C</code> via <code>aider --yes-always</code> without an active task contract having written a repo-root <code>.aider.conf.yml</code> containing <code>read: [.tangleclaw/aider-conventions.md]</code>, Aider's startup banner showed only <code>Model: ollama_chat/gpt-oss:120b with whole edit format</code> and <code>Repo-map: using 4096 tokens, auto refresh</code> — <strong>it did NOT automatically load <code>.tangleclaw/aider-conventions.md</code> into <code>abs_read_only_fnames</code></strong> until <code>/read .tangleclaw/aider-conventions.md</code> (or <code>read_only_fnames=['.tangleclaw/aider-conventions.md']</code>) was supplied.</li>
+<li><strong>Programmatic <code>Coder.create(..., read_only_fnames=[...])</code> Verification (<code>aider 0.86.2</code>):</strong> Running <code>Coder.create(main_model=Model(&quot;ollama_chat/gpt-oss:120b&quot;), io=InputOutput(yes=True), read_only_fnames=[&quot;.tangleclaw/aider-conventions.md&quot;], use_git=False)</code> and inspecting <code>coder.format_messages().readonly_files</code> confirmed that Aider injects exactly <strong><code>2</code> messages (<code>readonly_files messages count: 2</code>, <code>read_only_fnames count: 1</code>)</strong> into the prompt prefix:</li>
+</ol>
+<ul>
+<li><code>ROLE: user</code> -&gt; <code>'Here are some READ ONLY files, provided for your reference.\nDo not edit these files!\n\n.tangleclaw/aider-conventions.md:\n# Project Rules — Medusa-Lane-C...'</code> (<code>~435</code> tokens)</li>
+<li><code>ROLE: assistant</code> -&gt; <code>'Ok, I will use these files as references.'</code></li>
+</ul>
+<ol>
+<li><strong>Actionable Finding for <code>TC-Lane-PM</code>:</strong> Because <code>lib/aider-task-contract.js</code> only writes <code>read: [.tangleclaw/aider-conventions.md]</code> when a formal task contract is materialized, a bare <code>aider --yes-always</code> pane launch omits <code>--read .tangleclaw/aider-conventions.md</code>. TangleClaw's <code>aider</code> engine launcher (<code>lib/sessions.js</code> / <code>lib/engines.js</code>) should pass <code>--read .tangleclaw/aider-conventions.md</code> directly on the <code>aider</code> CLI invocation (or write <code>.aider.conf.yml</code> during <code>writeAiderConventions</code> at session launch) so every Aider session always loads <code>chunks.readonly_files</code> from turn 1.</li>
+</ol>
+<hr>
+<h2>3. Four Concrete TangleClaw Aider Harness Gaps Discovered Live (<code>TangleClaw#2961</code>)</h2>
+<p>Running <code>Medusa-Lane-C (#174)</code> in production under TangleClaw v5.72.0 surfaced <strong>four reproducible integration defects</strong> (filed upstream as <a href="https://github.com/Jason-Vaughan/TangleClaw/issues/2961" target="_blank" rel="noopener">Jason-Vaughan/TangleClaw#2961</a>):</p>
+<table><thead><tr><th>Gap #</th><th>Component</th><th>Observed Symptom in <code>Medusa-Lane-C</code> (<code>#1621</code> / <code>#1627</code>)</th><th>Root Cause Verified in Source</th><th>Local Workaround Applied &amp; Permanent TangleClaw Fix</th></tr></thead>
+<tbody><tr><td><strong>Gap 1</strong></td><td><code>.aider.conf.yml</code> / <code>lib/aider-task-contract.js</code></td><td>On first launch (<code>#1621</code>), Aider paused for ~35s to run <code>uv pip install 'aider-chat[playwright]'</code> and <code>playwright install chromium</code>, then tried to scrape <code>http://localhost:3102;</code> and <code>http://localhost:3102:</code> from the pasted TangleClaw startup prime.</td><td>Aider defaults to <code>detect_urls = True</code> (<code>aider/coders/base_coder.py:118</code>), treating any <code>http://localhost:3102</code> string in TangleClaw's prime as a webpage to fetch and scrape.</td><td><strong>Workaround:</strong> Added <code>detect-urls: false</code> to <code>~/.aider.conf.yml</code>.&lt;br&gt;<strong>TC Fix:</strong> Emit <code>detect-urls: false</code> in <code>lib/aider-task-contract.js</code> when generating <code>.aider.conf.yml</code>.</td></tr><tr><td><strong>Gap 2</strong></td><td><code>defaultLaunchMode: 'yesAlways'</code> / <code>tc start next</code> ritual</td><td>After receiving the pull-pointer prime (<code>New or unattested launch: tc start next</code>), <code>gpt-oss:120b</code> output <code>$ tc start next</code> and sat at <code>&gt;</code> without executing it, causing <code>Medusa-Lane-C</code> to hit <code>unreadyWindowMinutes</code> (<code>needs-attention</code>).</td><td>In <code>aider/coders/base_coder.py:2456</code>, <code>handle_shell_commands</code> calls <code>io.confirm_ask(..., explicit_yes_required=True)</code>. In <code>aider/io.py:865</code>: <code>if self.yes is True: res = &quot;n&quot; if explicit_yes_required else &quot;y&quot;</code>. Thus <strong><code>--yes-always</code> silently answers <code>&quot;n&quot;</code> to every LLM-suggested shell command</strong>, whereas <code>/run &lt;cmd&gt;</code> (<code>aider/commands.py:1003</code>) uses <code>explicit_yes_required=False</code> and executes cleanly.</td><td><strong>Workaround:</strong> Drove <code>tc start next</code> / <code>tc start ready</code> / <code>tc workload set</code> via <code>/run</code> in the Aider pane.&lt;br&gt;<strong>TC Fix:</strong> Mark <code>aider</code> as <code>applicability: 'not-applicable'</code> for shell-driven <code>tc start next</code> (relying on <code>--read .tangleclaw/aider-conventions.md</code>) or drive startup attestation via <code>/run</code>.</td></tr><tr><td><strong>Gap 3</strong></td><td><code>lib/medusa-wake.js</code> (<code>ENGINE_WAKE_PROFILES</code>)</td><td><code>tc sessions</code> and <code>/api/sessions/Medusa-Lane-C/status</code> report <code>UNKNOWN, unknown — engine unknown (no-wake-profile)</code> (<code>idleReason: &quot;staleness:no-wake-profile:aider&quot;</code>). Switchboard messages never auto-wake the pane.</td><td><code>ENGINE_WAKE_PROFILES</code> in <code>lib/medusa-wake.js</code> has entries for <code>claude</code>, <code>codex</code>, and <code>antigravity</code>, but still omits <code>aider</code>.</td><td><strong>Workaround:</strong> Injected tasks via tmux <code>/add</code> + prompt.&lt;br&gt;<strong>TC Fix:</strong> Add a measured <code>aider</code> wake profile (<code>promptGlyph: '&gt;'</code>, <code>promptPattern: '^&gt; ?$'</code>, <code>busyMarker: 'Waiting for '</code>) to <code>ENGINE_WAKE_PROFILES</code>.</td></tr><tr><td><strong>Gap 4</strong></td><td><code>check_for_file_mentions</code> under <code>--yes-always</code></td><td>When <code>gpt-oss:120b</code> wrote documentation mentioning <code>src/medusa/client/MedusaClient.js</code> and <code>src/utils/ErrorHandler.js</code> as examples, Aider auto-added both files to the editable context (<code>Add file to the chat? [Yes]: y</code>) and fired an unwanted 18k-token reflection turn that modified <code>MedusaClient.js</code> (<code>this.heartbeatTimeout = 60000</code>).</td><td><code>check_for_file_mentions</code> in <code>aider/coders/base_coder.py</code> calls <code>confirm_ask(&quot;Add file to the chat?&quot;)</code> with <code>explicit_yes_required=False</code>, which <code>--yes-always</code> auto-approves for any repo filename appearing in the model's reply.</td><td><strong>Workaround:</strong> Sent <code>SIGINT</code> + <code>/drop</code> on non-envelope files and restored clean working tree.&lt;br&gt;<strong>TC Fix:</strong> Scope Aider launches to explicit <code>--file</code> / <code>--read</code> flags from the car's file envelope and suppress automatic file-mention additions.</td></tr></tbody>
+</table>
+<hr>
+<h2>4. Actionable Code Recommendations for <code>TC-Lane-PM</code> (<code>TangleClaw#2961</code>)</h2>
+<h3>4.1 <code>lib/aider-task-contract.js</code> &amp; Launch Flags — Emit <code>--read .tangleclaw/aider-conventions.md</code>, <code>detect-urls: false</code>, and <code>suggest-shell-commands: false</code></h3>
+<pre><code># Generated by TangleClaw
+read:
+  - .tangleclaw/aider-conventions.md
+gitignore: false
+verbose: false
+detect-urls: false
+suggest-shell-commands: false</code></pre>
+<h3>4.2 <code>lib/medusa-wake.js</code> — Register <code>aider</code> in <code>ENGINE_WAKE_PROFILES</code></h3>
+<pre><code>aider: {
+  busyMarker: 'Waiting for ',
+  promptPattern: '^&gt; ?$',
+  promptGlyph: '&gt;',
+  promptPad: ' ',
+  idleMarker: 'Readonly:'
+}</code></pre>
+<h3>4.3 <code>lib/launch-sequence.js</code> / <code>lib/sessions.js</code> — Non-Shell Startup Attestation for <code>aider</code></h3>
+<p>Because Aider is a chat-edit REPL rather than an agentic shell-tool runner (and <code>aider/io.py:865</code> hardcodes <code>res = &quot;n&quot;</code> for <code>explicit_yes_required=True</code> under <code>--yes-always</code>), <code>aider</code> should either:</p>
+<ol>
+<li>Declare <code>supportsLaunchSequence: false</code> (<code>applicability: 'not-applicable'</code>) while passing <code>--read .tangleclaw/aider-conventions.md</code> on the CLI at launch (<code>#2439</code>), <strong>or</strong></li>
+<li>Have <code>launchKickoff</code> inject <code>/run tc start next</code> so <code>Commands.cmd_run</code> executes the CLI directly.</li>
+</ol>
+    </div>
+    <footer class="doc-footer">
+      Document: <code>docs/research/TANGLECLAW_AIDER_INTEGRATION_FEEDBACK.md</code> · <em>TangleClaw'd into existence — Built by TangleClaw (Project: Medusa-PM #2)</em> · Auto-synchronized on file save
+    </footer>
+  </main>
+</body>
+</html>

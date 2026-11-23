@@ -1,0 +1,738 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Medusa — Interactive Roadmap Board (Trains, Cars &amp; 8-Lane Fleet View)</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f8fa;
+      --fg: #1f2328;
+      --muted: #59636e;
+      --line: #d0d7de;
+      --panel: #ffffff;
+      --table: #f6f8fa;
+      --link: #0969da;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      position: relative;
+      min-height: 100vh;
+    }
+    .topnav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(7, 11, 20, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid #1e293b;
+      padding: 0.7rem 1.4rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      color: #f8fafc;
+    }
+    .topnav-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-weight: 800;
+      font-size: 0.96rem;
+      color: #f8fafc;
+      text-decoration: none;
+    }
+    .topnav-brand img.logo-medusa {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      object-fit: contain;
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      padding: 2px;
+    }
+    .topnav-brand img.logo-tc {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      object-fit: contain;
+    }
+    .topnav-badge {
+      padding: 0.18rem 0.55rem;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #34d399, #38bdf8);
+      color: #070b14;
+      font-weight: 900;
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+    }
+    .topnav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.95rem;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+    .topnav-links a { color: #94a3b8; text-decoration: none; }
+    .topnav-links a:hover { color: #38bdf8; }
+    main {
+      max-width: 1180px;
+      margin: auto;
+      padding: 2rem 1rem 5rem;
+      position: relative;
+      z-index: 1;
+    }
+    a { color: var(--link); }
+    h1 { margin-bottom: .3rem; }
+    .lede { max-width: 86ch; color: var(--muted); }
+    .notice, .reading-guide {
+      border: 1px solid var(--line);
+      border-radius: .65rem;
+      background: var(--panel);
+      padding: .85rem 1rem;
+      margin: 1rem 0;
+    }
+    .notice strong, .reading-guide > strong { display: block; margin-bottom: .25rem; }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+      gap: .75rem;
+      margin: 1.25rem 0;
+    }
+    .metric {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: .65rem;
+      padding: .8rem;
+    }
+    .metric strong { display: block; font-size: 1.35rem; }
+    .status-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .45rem;
+      margin-top: .65rem;
+    }
+    .release-card {
+      --accent: #0969da;
+      --tint: #ddf4ff;
+      --stripe: #b6e3ff;
+      border: 1px solid var(--line);
+      border-left: .45rem solid var(--accent);
+      border-radius: .8rem;
+      background: var(--tint);
+      margin: 1rem 0;
+      overflow: hidden;
+    }
+    .theme-0 { --accent: #1a7f37; --tint: #dafbe1; --stripe: #aceebb; }
+    .theme-1 { --accent: #8250df; --tint: #fbefff; --stripe: #d8b9ff; }
+    .theme-2 { --accent: #0969da; --tint: #ddf4ff; --stripe: #b6e3ff; }
+    .theme-3 { --accent: #9a6700; --tint: #fff8c5; --stripe: #f8e3a1; }
+    .release-card > summary {
+      cursor: pointer;
+      display: grid;
+      grid-template-columns: auto minmax(12rem, 1fr) auto auto;
+      align-items: center;
+      gap: .65rem;
+      padding: 1rem;
+      background: var(--tint);
+      font-weight: 600;
+    }
+    .version { font-size: 1.15rem; color: var(--accent); font-weight: 800; }
+    .release-name { font-size: 1.05rem; }
+    .release-count { color: var(--muted); font-size: .9rem; }
+    .stage, .state {
+      display: inline-block;
+      border: 1px solid currentColor;
+      border-radius: 999px;
+      padding: .08rem .55rem;
+      font-size: .78rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .stage-released { color: #1a7f37; background: #dafbe1; }
+    .stage-released::before { content: "✓ "; }
+    .stage-current { color: #1a7f37; background: #dafbe1; }
+    .stage-upcoming { color: #8250df; background: #fbefff; }
+    .release-body {
+      border-top: 1px solid var(--stripe);
+      padding: 1rem;
+      background: var(--panel);
+    }
+    .deliverables { margin-top: 0; }
+    .workstream {
+      border: 1px solid var(--line);
+      border-radius: .6rem;
+      margin: .9rem 0;
+      padding: .8rem;
+      background: var(--tint);
+    }
+    .workstream header {
+      display: flex;
+      gap: .55rem 1rem;
+      flex-wrap: wrap;
+      color: var(--muted);
+    }
+    .identity { font-weight: 700; color: var(--fg); }
+    .parallel { font-weight: 700; }
+    .parallel-ok { color: #1a7f37; }
+    .stream-note { margin: .45rem 0; font-size: .9rem; }
+    .table-scroll {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: .5rem;
+      margin-top: .65rem;
+    }
+    table { width: 100%; border-collapse: collapse; background: var(--panel); }
+    th, td {
+      text-align: left;
+      padding: .55rem .65rem;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th { background: var(--stripe); }
+    tbody tr:nth-child(even) { background: var(--table); }
+    tbody tr:last-child td { border-bottom: 0; }
+    .issue-row { --state-color: #59636e; }
+    .issue-row > td:first-child { box-shadow: inset .28rem 0 var(--state-color); }
+    .row-state-closed { --state-color: #1a7f37; }
+    .row-state-in-progress { --state-color: #9a6700; }
+    .row-state-open { --state-color: #59636e; }
+    .state-closed { color: #1a7f37; background: #dafbe1; }
+    .state-in-progress { color: #9a6700; background: #fff8c5; }
+    .state-open { color: #59636e; background: #f6f8fa; }
+    .sequence { text-align: center; width: 4rem; }
+    .sequence-marker {
+      display: inline-grid;
+      place-items: center;
+      width: 1.65rem;
+      height: 1.65rem;
+      border-radius: 50%;
+      background: var(--stripe);
+      font-weight: 800;
+    }
+    .prerequisites { min-width: 10rem; }
+    .prerequisite {
+      display: inline-block;
+      border: 1px solid currentColor;
+      border-radius: 999px;
+      padding: .08rem .45rem;
+      margin: .05rem .15rem .05rem 0;
+      font-size: .76rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .prerequisite-satisfied { color: #1a7f37; background: #dafbe1; }
+    .prerequisite-waiting { color: #9a6700; background: #fff8c5; }
+    .no-prerequisites { color: var(--muted); }
+    .progress-detail { display: block; color: var(--muted); font-size: .82rem; margin-top: .2rem; max-width: 44rem; }
+    .issue-type { color: var(--muted); font-size: .82rem; font-weight: 600; text-transform: uppercase; margin-right: .3rem; }
+    .exec-pill {
+      display: inline-block;
+      border: 1px solid currentColor;
+      border-radius: 999px;
+      padding: .08rem .55rem;
+      font-size: .76rem;
+      font-weight: 700;
+      white-space: nowrap;
+      margin-left: .35rem;
+    }
+    .exec-autonomous { color: #1a7f37; background: #dafbe1; }
+    .exec-design { color: #8250df; background: #fbefff; }
+    .exec-hitl { color: #9a6700; background: #fff8c5; }
+    .brand-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: .55rem;
+      padding: .28rem .75rem;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel);
+      font-size: .82rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: .55rem;
+    }
+    .tc-bg-watermark {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4vw;
+      overflow: hidden;
+    }
+    .tc-bg-watermark img {
+      width: min(44vw, 520px);
+      height: min(44vw, 520px);
+      object-fit: contain;
+      opacity: .055;
+      user-select: none;
+    }
+    footer {
+      color: var(--muted);
+      margin-top: 2rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--line);
+    }
+    @media (max-width: 720px) {
+      main { padding: 1rem .65rem 3rem; }
+      .release-card > summary { grid-template-columns: auto 1fr; }
+      .stage, .release-count { justify-self: start; }
+      .release-body { padding: .65rem; }
+      th, td { padding: .45rem; }
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --fg: #e6edf3;
+        --muted: #8b949e;
+        --line: #30363d;
+        --panel: #161b22;
+        --table: #0d1117;
+        --link: #58a6ff;
+      }
+      .theme-0 { --accent: #56d364; --tint: #112d1c; --stripe: #1d4d2d; }
+      .theme-1 { --accent: #bc8cff; --tint: #251843; --stripe: #3c2464; }
+      .theme-2 { --accent: #58a6ff; --tint: #10243a; --stripe: #173a5e; }
+      .theme-3 { --accent: #e3b341; --tint: #332b13; --stripe: #514417; }
+      .stage-released, .stage-current, .state-closed, .exec-autonomous, .prerequisite-satisfied { color: #56d364; background: #112d1c; }
+      .stage-upcoming, .exec-design { color: #bc8cff; background: #251843; }
+      .state-in-progress, .exec-hitl, .prerequisite-waiting { color: #e3b341; background: #332b13; }
+      .state-open { color: #8b949e; background: #21262d; }
+      .parallel-ok { color: #56d364; }
+    }
+  </style>
+</head>
+<body>
+  <div class="tc-bg-watermark" aria-hidden="true">
+    <img src="/medusa-logo.png" onerror="this.onerror=null;this.src='/medusa-logo.svg'" alt="">
+    <img src="/tangleclaw-logo.png" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/Jason-Vaughan/project-assets/main/tangleclaw-logo.png'" alt="">
+  </div>
+
+  <header class="topnav">
+    <a class="topnav-brand" href="/docs/MASTER_SSOT.html">
+      <img class="logo-medusa" src="/medusa-logo.png" onerror="this.onerror=null;this.src='/medusa-logo.svg'" alt="Medusa" />
+      <span class="topnav-badge">MEDUSA</span>
+      <img class="logo-tc" src="/tangleclaw-logo.png" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/Jason-Vaughan/project-assets/main/tangleclaw-logo.png'" alt="TangleClaw" />
+      <span>Medusa Interactive Roadmap Board · <em>TangleClaw'd into existence</em></span>
+    </a>
+    <nav class="topnav-links">
+      <a href="/docs/MASTER_SSOT.html" style="color:#fbbf24;font-weight:800;">⭐ Master SSOT</a>
+      <a href="/docs/" style="color:#38bdf8;font-weight:700;">📚 All Docs (18)</a>
+      <a href="/roadmap/" style="color:#c084fc;font-weight:800;">🗺️ Roadmap Board</a>
+      <a href="/reports/" style="color:#34d399;font-weight:700;">📊 Sprint Reports Hub</a>
+      <a href="/reports/v1.3.0/" style="color:#34d399;font-weight:800;">🟢 v1.3.0 Final Report</a>
+      <a href="/docs/OBSERVER_LEDGER_MEDUSA_FLEET_2026.html" style="color:#fbbf24;font-weight:700;">🔭 O-Gate Ledger</a>
+      <a href="/reports/v1.1.0-phase1/" style="color:#38bdf8;font-weight:700;">🔬 v1.1.0 Phase 1</a>
+      <a href="/reports/v1.0.0-rc2/" style="color:#94a3b8;font-weight:700;">📄 v1.0.0-rc2</a>
+      <a href="https://github.com/Jason-Vaughan/Medusa/milestones?state=closed" target="_blank" rel="noopener">🏁 Milestones (3/3)</a>
+      <a href="https://github.com/Jason-Vaughan/Medusa" target="_blank" rel="noopener">🐙 GitHub Repo</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="brand-kicker">
+      <img src="/medusa-logo.png" width="18" height="18" style="border-radius:4px;" alt="">
+      <img src="/tangleclaw-logo.png" width="18" height="18" style="border-radius:4px;" alt="">
+      <span>⚡ TangleClaw'd into existence — Orchestrated by TangleClaw · 8-Lane, 4-Engine + Monad-1 Open-Weight Fleet (<code>Medusa-PM #2</code> · <code>#168..#174</code>) · <span id="liveSyncBadge">100% Sprint Complete</span></span>
+    </div>
+    <h1>Medusa — Interactive Roadmap Board (Trains, Cars &amp; 8-Lane Fleet View)</h1>
+    <p class="lede">
+      Medusa is the real-time HMAC-authenticated Agent-to-Agent (A2A) switchboard and coordination hub powering TangleClaw's multi-agent fleets. All 4 Release Trains (<code>v1.0.0-rc2</code> through <code>v1.3.0</code>) and all 10 tracked GitHub Issues (<code>#64, #66, #67, #70–#76</code>) have been executed as <strong>collision-free parallel Cars</strong> across our 8-lane, 4-engine fleet (<code>antigravity</code>, <code>codex</code>, <code>claude</code>, and <strong><code>aider</code> backed by Monad-1's open-weight Ollama models</strong>: <code>qwen3-coder-next:q4_K_M</code>, <code>qwen3.6:35b-a3b</code>, <code>gpt-oss:120b</code>) with <code>0</code> shared-file collisions.
+    </p>
+
+    <div class="notice">
+      <strong>✅ ALL 4 RELEASE TRAINS (<code>v1.0.0-rc2</code> → <code>v1.3.0</code>) 100% SHIPPED, MERGED &amp; <code>O-GATE</code> CERTIFIED (<code>origin/experiment/agent-communication-protocols @ 8bcd8534</code> · <code>10/10</code> Issues Closed · <code>9/9</code> PRs Merged · <code>392/392</code> Jest + <code>153/153</code> Python <code>pytest</code> PASS · <a href="/reports/v1.3.0/">Read v1.3.0 Final Sprint Report →</a> · <a href="/docs/OBSERVER_LEDGER_MEDUSA_FLEET_2026.html">Read O-Gate Observer Telemetry Ledger →</a>).</strong>
+      Every car cleared independent <code>R-Gate</code> (<code>Medusa-PRR</code>, <code>20</code> total review rounds), <code>A-Gate</code> (<code>Medusa-Arc</code>, Rulings <code>A9–A23</code>), <code>I-Gate</code> (<code>Medusa-INT</code>), and <code>O-Gate</code> (<code>Medusa-Obsr</code> receipt <code>0492c4fe-6096-42b5-a896-87ce6786c78a</code>) in <code>2h 18m 13s</code> total sprint wall-clock time (`37m 03s` median PR open-to-merge, `0` merge conflicts). All 3 GitHub Milestones (<a href="https://github.com/Jason-Vaughan/Medusa/milestone/1" target="_blank" rel="noopener">#1</a>, <a href="https://github.com/Jason-Vaughan/Medusa/milestone/2" target="_blank" rel="noopener">#2</a>, <a href="https://github.com/Jason-Vaughan/Medusa/milestone/3" target="_blank" rel="noopener">#3</a>) are <strong>100% Closed</strong>.
+    </div>
+
+    <p>
+      <a href="/docs/MASTER_SSOT.html"><strong>⭐ Master SSOT Document Index</strong></a> ·
+      <a href="/reports/v1.3.0/"><strong>🟢 Final v1.3.0 Sprint &amp; Benchmark Report</strong></a> ·
+      <a href="/docs/OBSERVER_LEDGER_MEDUSA_FLEET_2026.html"><strong>🔭 O-Gate Observer Telemetry Ledger</strong></a> ·
+      <a href="/docs/LIVE_MODEL_MATRIX_REPORT.html">🦙 27-Call Live Monad-1 Matrix</a> ·
+      <a href="/docs/TANGLECLAW_AIDER_INTEGRATION_FEEDBACK.html">🛠️ TangleClaw Aider Feedback (#75)</a> ·
+      <a href="/docs/">📚 Documentation Portal (18 Specs)</a> ·
+      <a href="/reports/">📊 Sprint Reports Hub (3 Reports)</a> ·
+      <a href="https://github.com/Jason-Vaughan/Medusa/issues?q=is%3Aissue" target="_blank" rel="noopener">🎯 GitHub Issues (10/10 Closed)</a>
+    </p>
+
+    <div class="summary-grid">
+      <div class="metric"><strong>4 / 4</strong>Release Trains Shipped (v1.0–v1.3)</div>
+      <div class="metric"><strong>3</strong>Published Sprint Reports (v2.0.0)</div>
+      <div class="metric"><strong>10 / 10</strong>GitHub Issues Closed (9 PRs Merged)</div>
+      <div class="metric"><strong>9 / 9 Codecs</strong>100% Round-Trip + Opt-In Wire Negotiation</div>
+      <div class="metric"><strong>392 + 153</strong>Jest (20 Suites) + Python Pytest PASS</div>
+      <div class="metric"><strong>27 Live Calls</strong>Monad-1 Matrix (9/9 on Qwen3 Coder &amp; 3.6)</div>
+    </div>
+
+    <div class="reading-guide">
+      <strong>How to Read This Roadmap (Trains, Cars &amp; 4-Engine + Open-Weight Fleet Envelopes)</strong>
+      Work is divided into <strong>4 Release Trains</strong> executed by our 8-lane TangleClaw fleet: <code>Medusa-PM (#2)</code> (Coordinator), <code>Medusa-Arc (#169)</code> (<code>A-Gate</code> Architect), <code>Medusa-PRR (#168)</code> (<code>R-Gate</code> Critic &amp; Security Reviewer), <code>Medusa-INT (#170)</code> (<code>I-Gate</code> Sole Integrator), <code>Medusa-Obsr (#171)</code> (<code>O-Gate</code> Telemetry Observer), <code>Medusa-Lane-A (#172)</code> &amp; <code>Medusa-Lane-B (#173)</code> (Frontier Claude Builders/Testers), and <strong><code>Medusa-Lane-C (#174)</code> (Open-Weight Builder &amp; Aider Tester backed by Monad-1 Ollama)</strong>.
+      <div class="status-legend" aria-label="Issue status legend">
+        <span class="state state-closed">Completed</span>
+        <span class="state state-in-progress">Active Sprint Target</span>
+        <span class="state state-open">Queued</span>
+        <span class="exec-pill exec-autonomous">⚡ Fully autonomous (Fleet Car)</span>
+        <span class="exec-pill exec-design">🦙 Aider + Monad-1 Open-Weight Seat</span>
+        <span class="exec-pill exec-hitl">🛡️ A-Gate + R-Gate + I-Gate Certified</span>
+      </div>
+    </div>
+
+    <section aria-labelledby="shipped">
+      <h2 id="shipped">Shipped Releases</h2>
+      <details class="release-card theme-0" data-stage="released">
+        <summary>
+          <span class="version">v1.0.0-rc2</span>
+          <span class="release-name">Wave 1 — Dead-Letter Redelivery, Idempotent WS Replay Protection &amp; Unread Backlog Delivery</span>
+          <span>
+            <span class="stage stage-released">Released on main (@ c360ef6)</span>
+            <span class="exec-pill exec-hitl">🛡️ A-Gate + R-Gate + I-Gate PASS</span>
+          </span>
+          <span class="release-count">3/3 Issues Shipped (#64, #66, #67) · PRs #65, #68, #69 · 211/211 Jest tests · <a href="/reports/v1.0.0-rc2/">Sprint Report →</a></span>
+        </summary>
+        <div class="release-body">
+          <ul class="deliverables">
+            <li><strong>Issue #64 (<a href="https://github.com/Jason-Vaughan/Medusa/pull/65" target="_blank" rel="noopener">PR #65</a> · Merge <code>24c94df</code>):</strong> Automatic unread backlog delivery immediately upon WebSocket <code>register</code> handshake so reconnecting TangleClaw lanes never miss queued dispatches.</li>
+            <li><strong>Issue #66 (<a href="https://github.com/Jason-Vaughan/Medusa/pull/68" target="_blank" rel="noopener">PR #68</a> · Merge <code>0dc774d</code>):</strong> Dead-letter redelivery on recipient WebSocket re-registration, recovering messages that exhausted retries while a lane was offline.</li>
+            <li><strong>Issue #67 (<a href="https://github.com/Jason-Vaughan/Medusa/pull/69" target="_blank" rel="noopener">PR #69</a> · Merge <code>c360ef6</code>):</strong> Idempotent direct-WS <code>message:send</code> deduplication by <code>message.id</code> so network-level client retries re-ACK cleanly instead of triggering false replay strikes.</li>
+          </ul>
+          <p>
+            <a href="/reports/v1.0.0-rc2/"><strong>📊 Read Full Sprint v1.0.0-rc2 Executive Report →</strong></a>
+          </p>
+
+          <section class="workstream">
+            <header>
+              <span class="identity">Train 0 (Production Hardening &amp; Reliability Baseline) · Cars 00-A..C</span>
+              <span>Lanes: <code>Medusa-PM</code>, <code>Medusa-PRR</code>, <code>Medusa-INT</code></span>
+              <span class="parallel parallel-ok">12/12 Jest Suites (211/211 Tests PASS)</span>
+            </header>
+            <p class="stream-note">Production envelope files: <code>src/medusa/server.js</code>, <code>src/medusa/messageStore.js</code>, <code>WS_CONSUMER_CONTRACT.md</code></p>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr><th>Order</th><th>Issue</th><th>Status</th><th>Prerequisites</th><th>Planned Item</th></tr>
+                </thead>
+                <tbody>
+                  <tr class="issue-row row-state-closed" data-issue="64">
+                    <td class="sequence"><span class="sequence-marker">1</span></td>
+                    <td><a href="https://github.com/Jason-Vaughan/Medusa/issues/64" target="_blank" rel="noopener">#64</a></td>
+                    <td>
+                      <span class="state state-closed">Completed (PR #65 · 24c94df)</span>
+                      <span class="exec-pill exec-autonomous">⚡ Shipped on main</span>
+                      <span class="progress-detail">Delivers queued unread messages automatically upon WebSocket <code>register</code> with full contract parity.</span>
+                    </td>
+                    <td class="prerequisites"><span class="prerequisite prerequisite-satisfied">✓ v1.0.0-rc1</span></td>
+                    <td><span class="issue-type">feature</span> Deliver unread backlog automatically on WebSocket register</td>
+                  </tr>
+                  <tr class="issue-row row-state-closed" data-issue="66">
+                    <td class="sequence"><span class="sequence-marker">2</span></td>
+                    <td><a href="https://github.com/Jason-Vaughan/Medusa/issues/66" target="_blank" rel="noopener">#66</a></td>
+                    <td>
+                      <span class="state state-closed">Completed (PR #68 · 0dc774d)</span>
+                      <span class="exec-pill exec-autonomous">⚡ Shipped on main</span>
+                      <span class="progress-detail">Requeues dead-lettered messages back into active delivery when the target workspace reconnects.</span>
+                    </td>
+                    <td class="prerequisites"><span class="prerequisite prerequisite-satisfied">✓ #64 Shipped</span></td>
+                    <td><span class="issue-type">bug</span> Re-deliver dead-lettered messages when recipient re-registers on WebSocket</td>
+                  </tr>
+                  <tr class="issue-row row-state-closed" data-issue="67">
+                    <td class="sequence"><span class="sequence-marker">3</span></td>
+                    <td><a href="https://github.com/Jason-Vaughan/Medusa/issues/67" target="_blank" rel="noopener">#67</a></td>
+                    <td>
+                      <span class="state state-closed">Completed (PR #69 · c360ef6)</span>
+                      <span class="exec-pill exec-autonomous">⚡ Shipped on main</span>
+                      <span class="progress-detail">Treats duplicate direct-WS <code>message:send</code> frames with identical <code>message.id</code> + signature as idempotent retries.</span>
+                    </td>
+                    <td class="prerequisites"><span class="prerequisite prerequisite-satisfied">✓ #66 Shipped</span></td>
+                    <td><span class="issue-type">feature</span> Make direct-WS <code>message:send</code> idempotent by <code>message.id</code> instead of replay-striking retries</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </details>
+    </section>
+
+    <section aria-labelledby="planned">
+      <h2 id="planned">Shipped Autonomous Fleet Sprint Trains (`v1.1.0` → `v1.3.0` — 100% Complete &amp; `O-Gate` Certified)</h2>
+
+      <!-- v1.1.0 -->
+      <details class="release-card theme-0" data-stage="released" open>
+        <summary>
+          <span class="version">v1.1.0</span>
+          <span class="release-name">Wave 2 (Train 1) — 9-Codec Agent Communication Expansion &amp; TangleClaw Aider Feedback</span>
+          <span>
+            <span class="stage stage-released">Shipped &amp; Closed (Milestone #1)</span>
+            <span class="exec-pill exec-hitl">🛡️ A-Gate (A9/A10/A12) + R-Gate + I-Gate PASS</span>
+          </span>
+          <span class="release-count">4/4 Issues Shipped (#71, #72, #73, #75) · PRs #77, #78, #79 · 299/299 Jest tests · <a href="/reports/v1.1.0-phase1/">Phase 1 Report →</a> · <a href="/docs/TRAIN_1_CHARTER_v1.1.0.html">Charter →</a></span>
+        </summary>
+        <div class="release-body">
+          <ul class="deliverables">
+            <li><strong>Phase 1 Spike &amp; Parent Epic (Issue <a href="https://github.com/Jason-Vaughan/Medusa/issues/71" target="_blank" rel="noopener">#71</a> · Branch <code>experiment/agent-communication-protocols @ 58e6892 → 8bcd8534</code>):</strong> Built isolated codec framework (`src/medusa/experiments/codecs/`) with 5 baseline codecs (`nl-baseline-v1`, `compact-json-v1`, `graph-v1`, `graph-delta-v1`, `typed-cmd-v1`) and 10-scenario benchmark harness (`68.23%` multi-turn token reduction with `typed-cmd-v1`, `100%` semantic preservation). Epic closed upon full 6-car completion.</li>
+            <li><strong>Car 01-A (Issue <a href="https://github.com/Jason-Vaughan/Medusa/issues/72" target="_blank" rel="noopener">#72</a> · <a href="https://github.com/Jason-Vaughan/Medusa/pull/79" target="_blank" rel="noopener">PR #79</a> · Merge <code>003bc7c0</code> · <code>Medusa-Lane-A</code>):</strong> Positional Tuple Table (`tuple-table-v1`) and Session Symbol-Interned Dictionary (`dict-intern-v1`) codecs with atomic `SharedSymbolTable` batch rollback and marker escaping (`30/30` tests PASS, `R-Gate a64f0095`, `A-Gate A10 PASS`).</li>
+            <li><strong>Car 01-B (Issue <a href="https://github.com/Jason-Vaughan/Medusa/issues/73" target="_blank" rel="noopener">#73</a> · <a href="https://github.com/Jason-Vaughan/Medusa/pull/78" target="_blank" rel="noopener">PR #78</a> · Merge <code>6458404a</code> · <code>Medusa-Lane-B</code>):</strong> RFC 6902 Flat State-Register Diff (`json-patch-v1`) and Blackboard Content-Addressed URI Reference (`blackboard-ref-v1`) codecs with pre-commit `target_hash` verification and prototype-pollution guards (`27/27` tests PASS, `R-Gate dc6cfd1f`, `A-Gate A9 PASS`).</li>
+            <li><strong>Car 01-C (Issue <a href="https://github.com/Jason-Vaughan/Medusa/issues/75" target="_blank" rel="noopener">#75</a> · <a href="https://github.com/Jason-Vaughan/Medusa/pull/77" target="_blank" rel="noopener">PR #77</a> · Merge <code>0a51f378</code> · <code>Medusa-Arc</code> + <code>Medusa-Lane-C</code>):</strong> TangleClaw Aider &amp; Monad-1 Open-Weight Integration Feedback Report (`docs/research/TANGLECLAW_AIDER_INTEGRATION_FEEDBACK.md`) with Suite A &amp; Suite B `EditBlockCoder` (`SEARCH/REPLACE`) benchmarks + `TangleClaw#2961` (`R-Gate 39b4fe72`, `A-Gate A12 PASS`).</li>
+          </ul>
+          <p class="builds-beside">
+            <span class="parallel parallel-ok">✓ 100% Pairwise Disjoint File Envelopes</span> — Merged back-to-back in 50 seconds with <code>0</code> merge conflicts. <a href="/reports/v1.3.0/"><strong>📊 Read Full v1.3.0 Final Sprint Report →</strong></a>
+          </p>
+
+          <section class="workstream">
+            <header>
+              <span class="identity">Train 1 · Phase 1 Baseline &amp; Parent Epic — 9-Codec Framework &amp; 10-Scenario Benchmark Harness</span>
+              <span>Lane: <code>Medusa-PM (#2)</code> + Full 8-Lane Fleet</span>
+              <span class="parallel parallel-ok">✓ 20/20 Jest Suites (392/392 Tests PASS)</span>
+            </header>
+            <p class="stream-note">Exclusive file envelope: <code>src/medusa/experiments/codecs/**</code>, <code>benchmarks/agent-communication/**</code></p>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr><th>Order</th><th>Issue</th><th>Status</th><th>Prerequisites</th><th>Planned Item</th></tr>
+                </thead>
+                <tbody>
+                  <tr class="issue-row row-state-closed" data-issue="71">
+                    <td class="sequence"><span class="sequence-marker">1</span></td>
+                    <td><a href="https://github.com/Jason-Vaughan/Medusa/issues/71" target="_blank" rel="noopener">#71</a></td>
+                    <td>
+                      <span class="state state-closed">Completed (PRs #77–#82 · 8bcd8534)</span>
+                      <span class="exec-pill exec-hitl">🛡️ O-Gate ACCEPT (0492c4fe)</span>
+                      <span class="progress-detail">All 9 codecs implemented, benchmarked across 10 scenarios + 27 live Monad-1 HTTP `/api/chat` calls, and wired into opt-in `MedusaServer`/`MedusaClient` negotiation (`392/392` Jest + `153/153` pytest PASS).</span>
+                    </td>
+                    <td class="prerequisites"><span class="prerequisite prerequisite-satisfied">✓ v1.0.0-rc2 Shipped</span></td>
+                    <td><span class="issue-type">research</span> Efficient Agent-to-Agent Communication: Structured Protocols, Graphs, State Deltas, and Latent Communication Feasibility</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="workstream">
+            <header>
+              <span class="identity">Train 1 · Car 01-A — Positional Tuple Table &amp; Session Symbol-Interned Codecs</span>
+              <span>Lane: <code>Medusa-Lane-A (#172 · claude)</code></span>
+              <span class="parallel parallel-ok">✓ Merged (PR #79 @ 003bc7c0)</span>
+            </header>
+            <p class="stream-note">Exclusive file envelope: <code>src/medusa/experiments/codecs/TupleTableCodec.js</code>, <code>src/medusa/experiments/codecs/DictionaryInternCodec.js</code>, <code>src/medusa/experiments/codecs/tuple-dict.test.js</code></p>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr><th>Order</th><th>Issue</th><th>Status</th><th>Prerequisites</th><th>Planned Item</th></tr>
+                </thead>
+                <tbody>
+                  <tr class="issue-row row-state-closed" data-issue="72">
+                    <td class="sequence"><span class="sequence-marker">1</span></td>
+                    <td><a href="https://github.com/Jason-Vaughan/Medusa/issues/72" target="_blank" rel="noopener">#72</a></td>
+                    <td>
+                      <span class="state state-closed">Completed (PR #79 · 003bc7c0)</span>
+                      <span class="exec-pill exec-hitl">🛡️ R-Gate (a64f0095) + A-Gate (A10)</span>
+                      <span class="progress-detail">Shipped <code>TupleTableCodec</code> (<code>tuple-table-v1</code>) and <code>DictionaryInternCodec</code> (<code>dict-intern-v1</code>) with atomic <code>SharedSymbolTable</code> batch rollback (`30/30` tests PASS).</span>
+                    </td>
+                    <td class="prerequisites"><span class="prerequisite prerequisite-satisfied">✓ #71 Phase 1 (@ 58e6892)</span></td>
+                    <td><span class="issue-type">feature</span> Implement Positional Tuple Table (<code>tuple-table-v1</code>) &amp; Session Symbol-Interned (<code>dict-intern-v1</code>) Codecs</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="workstream">
+            <header>
+              <span class="identity">Train 1 · Car 01-B &amp; Car 01-C — State-Register Diff, Blackboard URI Ref &amp; Aider Feedback Report</span>
+              <span>Lanes: <code>Medusa-Lane-B (#173 · claude)</code>, <code>Medusa-Arc (#169)</code>, <code>Medusa-Lane-C (#174 · aider)</code></span>
+              <span class="parallel parallel-ok">✓ Merged (PR #78 @ 6458404a &amp; PR #77 @ 0a51f378)</span>
+            </header>
+            <p class="stream-note">Exclusive file envelope: <code>src/medusa/experiments/codecs/{JsonPatchDeltaCodec,BlackboardRefCodec,patch-blackboard.test,aider-feedback.test}.js</code>, <code>docs/research/TANGLECLAW_AIDER_INTEGRATION_FEEDBACK.md</code></p>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr><th>Order</th><th>Issue</th><th>Status</th><th>Prerequisites</th><th>Planned Item</th></tr>
+                </thead>
+                <tbody>
+                  <tr class="issue-row row-state-closed" data-issue="73">
+                    <td class="sequence"><span class="sequence-marker">1</span></td>
+                    <td><a href="https://github.com/Jason-Vaughan/Medusa/issues/73" target="_blank" rel="noopener">#73</a></td>
+                    <td>
+                      <span class="state state-closed">Completed (PR #78 · 6458404a)</span>
+                      <span class="exec-pill exec-hitl">🛡️ R-Gate (dc6cfd1f) + A-Gate (A9)</span>
+                      <span class="progress-detail">Shipped <code>JsonPatchDeltaCodec</code> (<code>json-patch-v1</code>) and <code>BlackboardRefCodec</code> (<code>blackboard-ref-v1</code>) with pre-commit <code>target_hash</code> verification and prototype-pollution guards (`27/27` tests PASS).</span>
+                    </td>
+                    <td class="prerequisites"><span class="prerequisite prerequisite-satisfied">✓ #71 Phase 1 (@ 58e6892)</span></td>
+                    <td><span class="issue-type">feature</span> Implement Flat State-Register Diff (<code>json-patch-v1</code>) &amp; Blackboard Artifact-Reference (<code>blackboard-ref-v1</code>) Codecs</td>
+                  </tr>
+                  <tr class="issue-row row-state-closed" data-issue="75">
+                    <td class="sequence"><span class="sequence-marker">2</span></td>
+                    <td><a href="https://github.com/Jason-Vaughan/Medusa/issues/75" target="_blank" rel="noopener">#75</a></td>
+                    <td>
+                      <span class="state state-closed">Completed (PR #77 · 0a51f378)</span>
+                      <span class="exec-pill exec-design">🦙 Aider + Monad-1 + TC#2961</span>
+                      <span class="progress-detail">Benchmarked `qwen3-coder-next:q4_K_M` (`3,132 ms` / `88 tok`), `qwen3.6:35b-a3b (think: false)` (`2,986 ms`), and `gpt-oss:120b` (`11,171 ms`) on Suite B Aider `SEARCH/REPLACE` edits and filed `TangleClaw#2961`.</span>
+                    </td>
+                    <td class="prerequisites"><span class="prerequisite prerequisite-satisfied">✓ Medusa-Lane-C Attached</span></td>
+                    <td><span class="issue-type">research</span> TangleClaw Aider &amp; Open-Weight Integration Feedback Report (Monad-1 Model Comparison &amp; Harness Gaps)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </details>
+
+      <!-- v1.2.0 -->
+      <details class="release-card theme-0" data-stage="released" open>
+        <summary>
+          <span class="version">v1.2.0</span>
+          <span class="release-name">Wave 3 (Train 2) — Hub Capability Manifest &amp; 9-Codec × Monad-1 Live Fleet Evaluation Matrix</span>
+          <span>
+            <span class="stage stage-released">Shipped &amp; Closed (Milestone #2)</span>
+            <span class="exec-pill exec-hitl">🛡️ A-Gate (A11/A19) + R-Gate + I-Gate PASS</span>
+          </span>
+          <span class="release-count">2/2 Issues Shipped (#70, #74) · PRs #80, #81 · 27 Live Monad-1 Evals · <a href="/docs/LIVE_MODEL_MATRIX_REPORT.html">Live Matrix Report →</a> · <a href="/docs/TRAIN_2_CHARTER_v1.2.0.html">Charter →</a></span>
+        </summary>
+        <div class="release-body">
+          <ul class="deliverables">
+            <li><strong>Car 02-B (Issue <a href="https://github.com/Jason-Vaughan/Medusa/issues/70" target="_blank" rel="noopener">#70</a> · <a href="https://github.com/Jason-Vaughan/Medusa/pull/80" target="_blank" rel="noopener">PR #80</a> · Merge <code>0f294ecb</code> · <code>Medusa-Lane-B</code>):</strong> Hub version &amp; capability manifest on `GET /version`, `GET /health`, and WS `registered` + `hub.version_updated` broadcast with `capabilityDelta` (`113/113` tests PASS, `R-Gate 1503bf31`, `A-Gate A11 PASS`).</li>
+            <li><strong>Car 02-A (Issue <a href="https://github.com/Jason-Vaughan/Medusa/issues/74" target="_blank" rel="noopener">#74</a> · <a href="https://github.com/Jason-Vaughan/Medusa/pull/81" target="_blank" rel="noopener">PR #81</a> · Merge <code>ccb5d241</code> · <code>Medusa-Lane-A</code> + <code>Medusa-Lane-C</code>):</strong> Full 9-Codec `CodecRegistry`, 10-scenario benchmark expansion, `LiveModelAdapter`, and 27 live HTTP `/api/chat` evaluations against Monad-1 (`qwen3-coder-next:q4_K_M` **9/9 100%**, `qwen3.6:35b-a3b` **9/9 100%**, `gpt-oss:120b` **7/9 77.8%**) (`R-Gate 79412b95`, `A-Gate A19 PASS`).</li>
+          </ul>
+
+          <section class="workstream">
+            <header>
+              <span class="identity">Train 2 · Car 02-B &amp; Car 02-A — Hub Capability Manifest &amp; Live 9-Codec Multi-Model Matrix</span>
+              <span>Lanes: <code>Medusa-Lane-B (#173 · claude)</code>, <code>Medusa-Lane-A (#172 · claude)</code>, <code>Medusa-Lane-C (#174 · aider + Monad-1)</code></span>
+              <span class="parallel parallel-ok">✓ Merged (PR #80 @ 0f294ecb &amp; PR #81 @ ccb5d241)</span>
+            </header>
+            <p class="stream-note">Exclusive file envelope: <code>src/medusa/medusa-server.js</code>, <code>src/medusa/experiments/codecs/CodecRegistry.js</code>, <code>benchmarks/agent-communication/{harness,run-benchmark,live-model-adapter}.js</code></p>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr><th>Order</th><th>Issue</th><th>Status</th><th>Prerequisites</th><th>Planned Item</th></tr>
+                </thead>
+                <tbody>
+                  <tr class="issue-row row-state-closed" data-issue="70">
+                    <td class="sequence"><span class="sequence-marker">1</span></td>
+                    <td><a href="https://github.com/Jason-Vaughan/Medusa/issues/70" target="_blank" rel="noopener">#70</a></td>
+                    <td>
+                      <span class="state state-closed">Completed (PR #80 · 0f294ecb)</span>
+                      <span class="exec-pill exec-hitl">🛡️ R-Gate (1503bf31) + A-Gate (A11)</span>
+                      <span class="progress-detail">Exposes Hub version, `gitSha`, `startedAt`, and supported codecs on `GET /version`, `GET /health`, and WS `registered`, and emits `hub.version_updated` with `capabilityDelta` (`113/113` tests PASS).</span>
+                    </td>
+                    <td class="prerequisites"><span class="prerequisite prerequisite-satisfied">✓ #73 Shipped</span></td>
+                    <td><span class="issue-type">feature</span> Expose Hub version/capability manifest and emit subscriber update notification on version/feature upgrades</td>
+                  </tr>
+                  <tr class="issue-row row-state-closed" data-issue="74">
+                    <td class="sequence"><span class="sequence-marker">2</span></td>
+                    <td><a href="https://github.com/Jason-Vaughan/Medusa/issues/74" target="_blank" rel="noopener">#74</a></td>
+                    <td>
+                      <span class="state state-closed">Completed (PR #81 · ccb5d241)</span>
+                      <span class="exec-pill exec-design">🦙 27 Live Monad-1 Evals + A-Gate (A19)</span>
+                      <span class="progress-detail">Evaluated all 9 codecs live against `http://monad-1.tail123678.ts.net:11435`: `qwen3-coder-next:q4_K_M` (`9/9 100%`, `3,686 ms` on `typed-cmd-v1` vs `28,517 ms` NL) and `qwen3.6:35b-a3b` (`9/9 100%`, `3,073 ms` / `33.96 tok/s`).</span>
+                    </td>
+                    <td class="prerequisites"><span class="prerequisite prerequisite-satisfied">✓ #72 &amp; #73 Shipped (9 Codecs Ready)</span></td>
+                    <td><span class="issue-type">feature</span> Live Multi-Model &amp; Open-Weight (Monad-1 / Aider) Evaluation Adapter &amp; 9-Codec Matrix</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </details>
+
+      <!-- v1.3.0 -->
+      <details class="release-card theme-0" data-stage="released" open>
+        <summary>
+          <span class="version">v1.3.0</span>
+          <span class="release-name">Wave 4 (Train 3) — Opt-In Experimental Codec Negotiation (`MedusaServer` / `MedusaClient`) &amp; Final `O-Gate` Certification</span>
+          <span>
+            <span class="stage stage-released">Shipped &amp; Certified (Milestone #3)</span>
+            <span class="exec-pill exec-hitl">🛡️ A-Gate (A23) + R-Gate (7 Rounds) + I-Gate + O-Gate PASS</span>
+          </span>
+          <span class="release-count">1/1 Issue Shipped (#76) + Epic #71 Closeout · PR #82 @ 8bcd8534 · 392/392 Jest + 153/153 Pytest · <a href="/reports/v1.3.0/">v1.3.0 Report →</a> · <a href="/docs/OBSERVER_LEDGER_MEDUSA_FLEET_2026.html">O-Gate Ledger →</a></span>
+        </summary>
+        <div class="release-body">
+          <ul class="deliverables">
+            <li><strong>Car 03-A (Issue <a href="https://github.com/Jason-Vaughan/Medusa/issues/76" target="_blank" rel="noopener">#76</a> · <a href="https://github.com/Jason-Vaughan/Medusa/pull/82" target="_blank" rel="noopener">PR #82</a> · Merge <code>8bcd8534</code> · <code>Medusa-Lane-B</code>):</strong> Opt-in `codec`, `codecEnvelope`, and `canonicalMessage` negotiation on `POST /messages/direct` and `MedusaClient` with multi-turn snapshot hydration, SHA-256 blackboard digest verification (`store.put(value)`), workspace id/name alias resolution (`recipientsMatch()`), post-encode structural validation, and 100% `#67` idempotency parity (`157/157` target tests, `392/392` full Jest + `153/153` Python pytest PASS, `R-Gate a7361d66`, `A-Gate A23 PASS`).</li>
+            <li><strong>O-Gate Final Process &amp; Telemetry Certification (`Medusa-Obsr #171` · Receipt <code>0492c4fe-6096-42b5-a896-87ce6786c78a</code>):</strong> Full 11-measure audit across all 6 PRs (`2h 18m 13s` total sprint duration, `37m 03s` median PR open-to-merge, `0` merge conflicts, `20` R-Gate rounds) + 8-section `SPRINT_REPORT_CONTRACT v2.0.0` HTML report at <a href="/reports/v1.3.0/"><code>/reports/v1.3.0/</code></a>.</li>
+          </ul>
+
+          <section class="workstream">
+            <header>
+              <span class="identity">Train 3 · Car 03-A &amp; O-Gate — Opt-In Codec Negotiation &amp; Final Sprint Certification</span>
+              <span>Lanes: <code>Medusa-Lane-B (#173)</code>, <code>Medusa-PRR (#168)</code>, <code>Medusa-Arc (#169)</code>, <code>Medusa-INT (#170)</code>, <code>Medusa-Obsr (#171)</code></span>
+              <span class="parallel parallel-ok">✓ Merged (PR #82 @ 8bcd8534) · 100% Backwards-Compatible</span>
+            </header>
+            <p class="stream-note">Exclusive file envelope: <code>src/medusa/medusa-server.js</code>, <code>src/medusa/client/MedusaClient.js</code>, <code>src/medusa/medusa-server.test.js</code>, <code>WS_CONSUMER_CONTRACT.md</code>, <code>src/medusa/docs-parity.test.js</code>, <code>sprint-reports/v1.3.0/index.html</code></p>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr><th>Order</th><th>Issue</th><th>Status</th><th>Prerequisites</th><th>Planned Item</th></tr>
+                </thead>
+                <tbody>
+                  <tr class="issue-row row-state-closed" data-issue="76">
+                    <td class="sequence"><span class="sequence-marker">1</span></td>
+                    <td><a href="https://github.com/Jason-Vaughan/Medusa/issues/76" target="_blank" rel="noopener">#76</a></td>
+                    <td>
+                      <span class="state state-closed">Completed (PR #82 · 8bcd8534)</span>
+                      <span class="exec-pill exec-hitl">🛡️ R-Gate (a7361d66) + A-Gate (A23) + O-Gate (0492c4fe)</span>
+                      <span class="progress-detail">Shipped opt-in capability negotiation across all 9 codecs (`typed-cmd-v1`, `compact-json-v1`, `tuple-table-v1`, `dict-intern-v1`, `json-patch-v1`, `blackboard-ref-v1`, `graph-delta-v1`, `graph-v1`, `nl-baseline-v1`) with automatic `codecFallback` (`392/392` Jest + `153/153` pytest PASS).</span>
+                    </td>
+                    <td class="prerequisites"><span class="prerequisite prerequisite-satisfied">✓ #70, #74, #75 Shipped</span></td>
+                    <td><span class="issue-type">feature</span> Opt-in Experimental Codec Negotiation in <code>MedusaServer</code> &amp; <code>MedusaClient</code> + v2.0.0 Sprint Report</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </details>
+    </section>
+
+    <footer>
+      <p>
+        <strong>Medusa Interactive Roadmap Board</strong> · <em>TangleClaw'd into existence — Built by TangleClaw (Project: Medusa-PM #2)</em> ·
+        <a href="/docs/MASTER_SSOT.html">Master SSOT</a> ·
+        <a href="/docs/">Documentation Portal</a> ·
+        <a href="/reports/">Sprint Reports Hub</a> ·
+        <a href="https://github.com/Jason-Vaughan/Medusa" target="_blank" rel="noopener">github.com/Jason-Vaughan/Medusa</a>
+      </p>
+    </footer>
+  </main>
+
+  <script>
+    // Auto-poll /api/roadmap-live every 25 seconds so issue states & timestamps stay live without manual refresh
+    (async function pollLiveStatus() {
+      try {
+        const res = await fetch('/api/roadmap-live');
+        if (res.ok) {
+          const data = await res.json();
+          const badge = document.getElementById('liveSyncBadge');
+          if (badge && data.syncedAt) {
+            badge.textContent = 'Auto-Synced ' + new Date(data.syncedAt).toLocaleTimeString();
+          }
+          if (Array.isArray(data.issues)) {
+            for (const iss of data.issues) {
+              const row = document.querySelector(`tr[data-issue="${iss.number}"]`);
+              if (row && iss.state === 'CLOSED' && !row.classList.contains('row-state-closed')) {
+                row.classList.remove('row-state-open', 'row-state-in-progress');
+                row.classList.add('row-state-closed');
+              }
+            }
+          }
+        }
+      } catch (_e) {
+        // Ignore transient offline poll errors
+      }
+      setTimeout(pollLiveStatus, 25000);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>TangleClaw + Medusa Experimental Codec Integration Specification · Medusa Master SSOT &amp; Documentation Portal</title>
+  <style>
+  :root {
+    --bg: #070b14;
+    --bg-card: #0f172a;
+    --bg-card-alt: #131c31;
+    --border: #1e293b;
+    --border-hi: #334155;
+    --text: #f8fafc;
+    --text-muted: #94a3b8;
+    --cyan: #38bdf8;
+    --green: #34d399;
+    --purple: #c084fc;
+    --amber: #fbbf24;
+    --rose: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    background: radial-gradient(circle at 15% 0%, #0f1f3d 0%, var(--bg) 45%);
+    color: var(--text);
+    line-height: 1.62;
+    min-height: 100vh;
+  }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .tc-bg-watermark {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4vw;
+    overflow: hidden;
+  }
+  .tc-bg-watermark img {
+    width: min(44vw, 520px);
+    height: min(44vw, 520px);
+    object-fit: contain;
+    opacity: 0.065;
+    filter: drop-shadow(0 0 48px rgba(56, 189, 248, 0.16));
+    user-select: none;
+  }
+  .doc-nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(7, 11, 20, 0.9);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0.7rem 1.4rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .doc-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 800;
+    font-size: 0.96rem;
+    color: var(--text);
+  }
+  .doc-brand:hover { text-decoration: none; }
+  .doc-brand img.logo-medusa {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    object-fit: contain;
+    background: rgba(52, 211, 153, 0.12);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+    padding: 2px;
+  }
+  .doc-brand img.logo-tc {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    object-fit: contain;
+  }
+  .doc-brand-badge {
+    padding: 0.18rem 0.55rem;
+    border-radius: 7px;
+    background: linear-gradient(135deg, var(--green), var(--cyan));
+    color: #070b14;
+    font-weight: 900;
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+  }
+  .doc-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.95rem;
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+  .doc-links a { color: var(--text-muted); }
+  .doc-links a:hover { color: var(--cyan); text-decoration: none; }
+  .doc-main {
+    position: relative;
+    z-index: 1;
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 4rem;
+  }
+  .ssot-hero {
+    background: linear-gradient(145deg, rgba(15, 23, 42, 0.96), rgba(30, 27, 75, 0.72));
+    border: 1px solid var(--border-hi);
+    border-radius: 16px;
+    padding: 1.5rem 1.75rem;
+    margin-bottom: 1.75rem;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.4);
+  }
+  .ssot-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .ssot-tile {
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid var(--border-hi);
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .ssot-tile:hover {
+    border-color: var(--cyan);
+    transform: translateY(-2px);
+    text-decoration: none;
+  }
+  .ssot-tile strong { color: var(--text); font-size: 0.95rem; }
+  .ssot-tile span { color: var(--text-muted); font-size: 0.8rem; }
+  .doc-card-wrap {
+    background: var(--bg-card);
+    border: 1px solid var(--border-hi);
+    border-radius: 16px;
+    padding: 2rem 2.2rem;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  }
+  h1, h2, h3, h4 { color: var(--text); line-height: 1.28; }
+  h1 { font-size: 1.85rem; margin-top: 0; border-bottom: 1px solid var(--border); padding-bottom: 0.65rem; }
+  h2 { font-size: 1.35rem; margin-top: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.4rem; color: var(--cyan); }
+  h3 { font-size: 1.1rem; margin-top: 1.4rem; color: var(--green); }
+  p, li { color: #dbeafe; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.86em;
+    background: rgba(148, 163, 184, 0.16);
+    padding: 0.12rem 0.38rem;
+    border-radius: 5px;
+    color: #f1f5f9;
+  }
+  pre {
+    background: #050811;
+    border: 1px solid var(--border-hi);
+    border-radius: 10px;
+    padding: 1rem 1.15rem;
+    overflow-x: auto;
+  }
+  pre code { background: none; padding: 0; color: #e2e8f0; }
+  blockquote {
+    margin: 1rem 0;
+    padding: 0.85rem 1.15rem;
+    border-left: 4px solid var(--cyan);
+    background: rgba(56, 189, 248, 0.08);
+    border-radius: 0 10px 10px 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.15rem 0;
+    font-size: 0.88rem;
+    background: var(--bg-card-alt);
+    border: 1px solid var(--border-hi);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  th, td {
+    padding: 0.6rem 0.75rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--cyan);
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 0.76rem;
+    letter-spacing: 0.04em;
+  }
+  tr:last-child td { border-bottom: none; }
+  hr { border: 0; border-top: 1px solid var(--border-hi); margin: 1.75rem 0; }
+  .doc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 1rem;
+    margin-top: 1.25rem;
+  }
+  .doc-card {
+    background: var(--bg-card-alt);
+    border: 1px solid var(--border-hi);
+    border-radius: 12px;
+    padding: 1.1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .doc-card:hover { border-color: var(--cyan); text-decoration: none; }
+  .doc-card strong { color: var(--text); font-size: 1rem; }
+  .doc-card span { color: var(--text-muted); font-size: 0.83rem; }
+  .doc-footer {
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+  }
+</style>
+</head>
+<body>
+  <div class="tc-bg-watermark" aria-hidden="true">
+    <img src="/medusa-logo.png" onerror="this.onerror=null;this.src='/medusa-logo.svg'" alt="" />
+    <img src="/tangleclaw-logo.png" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/Jason-Vaughan/project-assets/main/tangleclaw-logo.png'" alt="" />
+  </div>
+  <header class="doc-nav">
+    <a class="doc-brand" href="/docs/MASTER_SSOT.html">
+      <img class="logo-medusa" src="/medusa-logo.png" onerror="this.onerror=null;this.src='/medusa-logo.svg'" alt="Medusa" />
+      <span class="doc-brand-badge">MEDUSA</span>
+      <img class="logo-tc" src="/tangleclaw-logo.png" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/Jason-Vaughan/project-assets/main/tangleclaw-logo.png'" alt="TangleClaw" />
+      <span>Medusa Master SSOT &amp; Docs · <em>TangleClaw'd into existence</em></span>
+    </a>
+    <nav class="doc-links">
+      <a href="/docs/MASTER_SSOT.html" style="color:#fbbf24;font-weight:800;">⭐ Master SSOT</a>
+      <a href="/docs/" style="color:#38bdf8;font-weight:700;">📚 All Docs (18)</a>
+      <a href="/roadmap/" style="color:#c084fc;font-weight:700;">🗺️ Roadmap Board</a>
+      <a href="/reports/" style="color:#34d399;font-weight:700;">📊 Sprint Reports Hub</a>
+      <a href="/reports/v1.3.0/" style="color:#34d399;font-weight:800;">🟢 v1.3.0 Final Report</a>
+      <a href="/docs/OBSERVER_LEDGER_MEDUSA_FLEET_2026.html" style="color:#fbbf24;font-weight:700;">🔭 O-Gate Ledger</a>
+      <a href="/reports/v1.1.0-phase1/" style="color:#38bdf8;font-weight:700;">🔬 v1.1.0 Phase 1</a>
+      <a href="/reports/v1.0.0-rc2/" style="color:#94a3b8;font-weight:700;">📄 v1.0.0-rc2</a>
+      <a href="https://github.com/Jason-Vaughan/Medusa/milestones?state=closed" target="_blank" rel="noopener">🏁 Milestones (3/3)</a>
+      <a href="https://github.com/Jason-Vaughan/Medusa" target="_blank" rel="noopener">🐙 GitHub Repo</a>
+    </nav>
+  </header>
+  <main class="doc-main">
+    <section class="ssot-hero">
+      <div style="font-size:.76rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#34d399;margin-bottom:.35rem;">
+        ● SINGLE-BOOKMARK COMMAND CENTER · 100% SPRINT COMPLETION (v1.0.0-rc2 → v1.3.0) · 10/10 ISSUES CLOSED · O-GATE CERTIFIED
+      </div>
+      <div style="font-size:1.25rem;font-weight:800;color:#f8fafc;">Medusa Master Artifact, 9-Codec × Monad-1 Benchmark &amp; Observer Telemetry Navigator</div>
+      <div class="ssot-grid">
+        <a class="ssot-tile" href="/docs/MASTER_SSOT.html">
+          <strong>⭐ Master SSOT Index</strong>
+          <span>Single source of truth for all 4 shipped waves, 8 fleet lanes, charters, specs &amp; 10 closed GitHub issues</span>
+        </a>
+        <a class="ssot-tile" href="/roadmap/">
+          <strong>🗺️ Interactive 4-Wave Roadmap</strong>
+          <span>v1.0.0-rc2, v1.1.0, v1.2.0 &amp; v1.3.0 100% Shipped · PRs #65, #68, #69, #77–#82 Merged (@ 8bcd8534)</span>
+        </a>
+        <a class="ssot-tile" href="/reports/v1.3.0/">
+          <strong>🟢 Final v1.3.0 Sprint Report</strong>
+          <span>Full 8-section SPRINT_REPORT_CONTRACT v2.0.0 report (392 Jest + 153 Pytest PASS · 27 Live Monad-1 Evals)</span>
+        </a>
+        <a class="ssot-tile" href="/docs/OBSERVER_LEDGER_MEDUSA_FLEET_2026.html">
+          <strong>🔭 O-Gate Observer Telemetry Ledger</strong>
+          <span>11-Measure Process Audit by Medusa-Obsr (#171): 2h 18m total sprint, 20 R-Gate rounds, Top 3 Recommendations</span>
+        </a>
+      </div>
+    </section>
+    <div class="doc-card-wrap">
+      <h1>TangleClaw + Medusa Experimental Codec Integration Specification</h1>
+<ul>
+<li><strong>Issue:</strong> <a href="https://github.com/Jason-Vaughan/Medusa/issues/71" target="_blank" rel="noopener">Medusa #71</a></li>
+<li><strong>Branch:</strong> <code>experiment/agent-communication-protocols</code></li>
+<li><strong>Status:</strong> Specification Only — <strong>No TangleClaw production code is modified in this spike.</strong></li>
+</ul>
+<hr>
+<h2>1. Purpose &amp; Authority Boundary</h2>
+<p>This specification defines how TangleClaw (<code>tc message send</code>, <code>tc message read</code>, <code>/api/sessions/:project/medusa/*</code>) and Medusa (<code>MedusaServer</code>, <code>MedusaClient</code>) will integrate experimental communication codecs (<code>typed-cmd-v1</code>, <code>compact-json-v1</code>, <code>graph-delta-v1</code>) once empirical benchmarks justify a live multi-agent pilot.</p>
+<h3>Strict Authority Separation</h3>
+<ol>
+<li><strong>TangleClaw Owns Project &amp; Execution State:</strong></li>
+</ol>
+<ul>
+<li>TangleClaw remains the sole source of truth for:</li>
+<li>Project, fleet, and session lifecycle state (<code>tc sessions</code>, <code>tc workload</code>)</li>
+<li>Governance holds and stops (<code>tc control</code>, Rule #256)</li>
+<li>Merge-role authorization (<code>Rule #282</code>, <code>tc merge-gate</code>)</li>
+<li>Chunk-Boundary Protocol receipts (<code>TangleClaw#1889</code>, <code>lib/chunk-boundary.js</code>)</li>
+<li>Durable send idempotency wake reconciliation (<code>TangleClaw#2323</code> + <code>Medusa#67</code>)</li>
+</ul>
+<ol>
+<li><strong>Medusa Owns Transport, Codec Negotiation &amp; Wire Validation:</strong></li>
+</ol>
+<ul>
+<li>Medusa remains responsible for:</li>
+<li>Store-and-forward durable queueing (<code>offlineQueues</code>, <code>idempotencyRecords</code>)</li>
+<li>Codec capability advertisement (<code>Medusa#70</code> <code>GET /version</code> / <code>capabilities</code>)</li>
+<li>Envelope schema validation, lossless encode/decode, delta state digest checks, and deterministic <code>humanAuditText</code> generation.</li>
+<li><strong>Invariant:</strong> A graph node or typed command transported over Medusa is <strong>a communication claim from <code>sender</code> to <code>recipient</code></strong>, never an unverified mutation of TangleClaw's SQLite database. TangleClaw's runtime validators (<code>validateNextChunkDispatch</code>, <code>merge-gate</code>, <code>control</code>) always verify claims against Git and SQLite reality.</li>
+</ul>
+<hr>
+<h2>2. Backward-Compatible Wire Envelope</h2>
+<p>To preserve 100% compatibility with existing <code>MedusaClient</code> consumers and <code>WS_CONSUMER_CONTRACT.md</code>:</p>
+<pre><code>{
+  &quot;id&quot;: &quot;8e8c3f1a-4b10-4b2c-98a0-91a2b3c4d5e6&quot;,
+  &quot;type&quot;: &quot;direct&quot;,
+  &quot;from&quot;: &quot;medusa-pm-b9c07259&quot;,
+  &quot;to&quot;: &quot;medusa-prr-609c6a7d&quot;,
+  &quot;idempotencyKey&quot;: &quot;tc-msg-1614-0042&quot;,
+  &quot;timestamp&quot;: &quot;2026-11-09T01:45:00.000Z&quot;,
+  &quot;message&quot;: &quot;!v1 review.request id=\&quot;msg-42\&quot; from=\&quot;Medusa-Lane-A\&quot; to=\&quot;Medusa-PRR\&quot; issue=[67] pr=69 repo=\&quot;Jason-Vaughan/Medusa\&quot; base=\&quot;main\&quot; head=\&quot;4c3d6bc\&quot; scope=[\&quot;src/medusa/medusa-server.js\&quot;] tests=\&quot;15/15:252/252\&quot;&quot;,
+  &quot;codecEnvelope&quot;: {
+    &quot;codec&quot;: &quot;typed-cmd-v1&quot;,
+    &quot;schemaVersion&quot;: &quot;1.0.0&quot;,
+    &quot;wireText&quot;: &quot;!v1 review.request id=\&quot;msg-42\&quot; ...&quot;,
+    &quot;humanAuditText&quot;: &quot;[review.request] Medusa-Lane-A -&gt; Medusa-PRR | PR #69 (issue #67) @ 4c3d6bc on Jason-Vaughan/Medusa (base: main) | tests: 15/15:252/252 | scope: src/medusa/medusa-server.js&quot;
+  }
+}</code></pre>
+<h3>Key Compatibility Rules</h3>
+<ol>
+<li><strong>Legacy Clients Keep Working:</strong> Any consumer that only reads <code>msgPayload.message</code> receives either <code>humanAuditText</code> (when <code>preferHumanFallback: true</code>) or the self-contained <code>wireText</code>.</li>
+<li><strong>Idempotency Preservation (<code>Medusa#67</code>):</strong> <code>matchesIdempotencyRecord()</code> compares the canonical request payload (<code>from</code>, <code>to</code>, <code>message</code>, and optional <code>codecEnvelope.codec</code> + <code>codecEnvelope.wireText</code>), ensuring idempotent retries (<code>200 OK</code>, <code>replayed: true</code>) and conflicting reuse checks (<code>409 IDEMPOTENCY_KEY_CONFLICT</code>) behave identically across all codecs.</li>
+<li><strong>Human Audit Surface:</strong> TangleClaw's UI and <code>tc capture</code> / <code>tc message read --audit</code> can always display <code>codecEnvelope.humanAuditText</code>, while the prompt injected into an LLM pane uses the token-optimized <code>codecEnvelope.wireText</code>.</li>
+</ol>
+<hr>
+<h2>3. Target TangleClaw Integration Test Workflows</h2>
+<p>When advancing to Phase 2 live fleet validation, the integration test suite will execute 7 canonical TangleClaw workflows across <code>nl-baseline-v1</code>, <code>typed-cmd-v1</code>, <code>compact-json-v1</code>, and <code>graph-delta-v1</code>:</p>
+<ol>
+<li><strong>Workflow 1 — PM Assigns Work to Builder (<code>task.assign</code> -&gt; <code>task.ack</code>):</strong></li>
+</ol>
+<ul>
+<li><code>Medusa-PM</code> dispatches a 2-issue bundled car (<code>Rule #294</code>) with explicit <code>allowedFiles</code>, <code>baseSha</code>, <code>branch</code>, and <code>constraints</code>.</li>
+<li><code>Medusa-Lane-A</code> decodes the envelope, verifies zero constraint loss, and replies with <code>task.ack</code>.</li>
+</ul>
+<ol>
+<li><strong>Workflow 2 — Builder Reports Completion (<code>chunk.receipt</code>):</strong></li>
+</ol>
+<ul>
+<li><code>Medusa-Lane-A</code> emits a structured completion receipt naming <code>pr</code>, <code>headRefOid</code>, <code>testSummary</code>, <code>filesChanged</code>, and <code>clearance: &quot;safe-to-clear&quot;</code>.</li>
+</ul>
+<ol>
+<li><strong>Workflow 3 — PR Reviewer Requests Revisions (<code>review.request</code> -&gt; <code>review.findings</code> HOLD -&gt; Round 2 <code>review.findings</code> PASS):</strong></li>
+</ol>
+<ul>
+<li><code>Medusa-PM</code> dispatches <code>Medusa-PRR</code> with the full formal envelope (<code>repository</code>, <code>base</code>, <code>head</code>, <code>headRefOid</code>, <code>pr</code>, <code>tests</code>, <code>scope</code>).</li>
+<li><code>Medusa-PRR</code> returns structured findings (<code>severity</code>, <code>file</code>, <code>line</code>, <code>summary</code>, <code>verdict: &quot;HOLD&quot;</code>), followed by Builder fix and Round 2 <code>PASS</code>.</li>
+</ul>
+<ol>
+<li><strong>Workflow 4 — Architect Issues Binding Decision (<code>decision.escalate</code> -&gt; <code>decision.verdict</code>):</strong></li>
+</ol>
+<ul>
+<li>Builder escalates a governance/ADR question; <code>Medusa-Arc</code> returns an A-Gate <code>PASS</code> or <code>HOLD</code> referencing the governing ADR/Rule and exact commit SHA.</li>
+</ul>
+<ol>
+<li><strong>Workflow 5 — PM Reassigns Resources / Engine Rebind (<code>state.update</code>):</strong></li>
+</ol>
+<ul>
+<li><code>Medusa-PM</code> updates lane assignment and engine binding at a chunk boundary after verifying <code>safe-to-clear</code>.</li>
+</ul>
+<ol>
+<li><strong>Workflow 6 — Multi-Builder Dependency &amp; Collision Negotiation (<code>dependency.notify</code>):</strong></li>
+</ol>
+<ul>
+<li><code>Medusa-Lane-A</code> and <code>Medusa-Lane-B</code> exchange dependency readiness and detect overlapping file scope before edit collision occurs.</li>
+</ul>
+<ol>
+<li><strong>Workflow 7 — Fleet Recovery After Disconnect or Missed Update (<code>state.resync</code>):</strong></li>
+</ol>
+<ul>
+<li>Simulates a Builder or Reviewer reconnecting after missing 3 intermediate state deltas; verifies deterministic detection (<code>MISSING_BASE_VERSION</code>), snapshot/delta replay, and idempotent message reconciliation via <code>GET /messages/receipts/:idempotencyKey</code>.</li>
+</ul>
+<hr>
+<h2>4. Shared Graph Ownership Rules (If <code>graph-delta-v1</code> Is Enabled)</h2>
+<p>If <code>graph-delta-v1</code> is used for multi-agent sprint state compression:</p>
+<ol>
+<li><strong>Single Writer per Partition or Coordinator-Sequenced Version:</strong></li>
+</ol>
+<ul>
+<li>The PM (<code>Medusa-PM</code>) owns the canonical wave version counter ($v_0, v_1, \dots, v_n$) and state digest for the sprint's coordination graph.</li>
+<li>Builders submit delta proposals against their last known <code>baseVersion</code> + <code>baseDigest</code>.</li>
+<li>If two Builders submit concurrent deltas against the same <code>baseVersion</code> that touch disjoint nodes/edges, the coordinator deterministically merges them into $v_{n+1}$; if they touch the same node/edge with conflicting values, <code>GraphDeltaCodec</code> raises a <code>VERSION_CONFLICT</code> requiring explicit coordinator resolution.</li>
+</ul>
+<ol>
+<li><strong>Ephemeral Scope:</strong></li>
+</ol>
+<ul>
+<li>The shared communication graph is scoped to a single sprint wave and pruned on wave completion so sensitive or stale context never accumulates across sprints.</li>
+</ul>
+    </div>
+    <footer class="doc-footer">
+      Document: <code>docs/research/TANGLECLAW_CODEC_INTEGRATION_SPEC.md</code> · <em>TangleClaw'd into existence — Built by TangleClaw (Project: Medusa-PM #2)</em> · Auto-synchronized on file save
+    </footer>
+  </main>
+</body>
+</html>

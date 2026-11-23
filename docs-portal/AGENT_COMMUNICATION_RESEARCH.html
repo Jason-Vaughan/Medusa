@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Efficient Agent-to-Agent Communication: Architecture, Research Plan &amp; Latent Feasibility Study · Medusa Master SSOT &amp; Documentation Portal</title>
+  <style>
+  :root {
+    --bg: #070b14;
+    --bg-card: #0f172a;
+    --bg-card-alt: #131c31;
+    --border: #1e293b;
+    --border-hi: #334155;
+    --text: #f8fafc;
+    --text-muted: #94a3b8;
+    --cyan: #38bdf8;
+    --green: #34d399;
+    --purple: #c084fc;
+    --amber: #fbbf24;
+    --rose: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    background: radial-gradient(circle at 15% 0%, #0f1f3d 0%, var(--bg) 45%);
+    color: var(--text);
+    line-height: 1.62;
+    min-height: 100vh;
+  }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .tc-bg-watermark {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4vw;
+    overflow: hidden;
+  }
+  .tc-bg-watermark img {
+    width: min(44vw, 520px);
+    height: min(44vw, 520px);
+    object-fit: contain;
+    opacity: 0.065;
+    filter: drop-shadow(0 0 48px rgba(56, 189, 248, 0.16));
+    user-select: none;
+  }
+  .doc-nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(7, 11, 20, 0.9);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0.7rem 1.4rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .doc-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 800;
+    font-size: 0.96rem;
+    color: var(--text);
+  }
+  .doc-brand:hover { text-decoration: none; }
+  .doc-brand img.logo-medusa {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    object-fit: contain;
+    background: rgba(52, 211, 153, 0.12);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+    padding: 2px;
+  }
+  .doc-brand img.logo-tc {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    object-fit: contain;
+  }
+  .doc-brand-badge {
+    padding: 0.18rem 0.55rem;
+    border-radius: 7px;
+    background: linear-gradient(135deg, var(--green), var(--cyan));
+    color: #070b14;
+    font-weight: 900;
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+  }
+  .doc-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.95rem;
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+  .doc-links a { color: var(--text-muted); }
+  .doc-links a:hover { color: var(--cyan); text-decoration: none; }
+  .doc-main {
+    position: relative;
+    z-index: 1;
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 4rem;
+  }
+  .ssot-hero {
+    background: linear-gradient(145deg, rgba(15, 23, 42, 0.96), rgba(30, 27, 75, 0.72));
+    border: 1px solid var(--border-hi);
+    border-radius: 16px;
+    padding: 1.5rem 1.75rem;
+    margin-bottom: 1.75rem;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.4);
+  }
+  .ssot-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .ssot-tile {
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid var(--border-hi);
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .ssot-tile:hover {
+    border-color: var(--cyan);
+    transform: translateY(-2px);
+    text-decoration: none;
+  }
+  .ssot-tile strong { color: var(--text); font-size: 0.95rem; }
+  .ssot-tile span { color: var(--text-muted); font-size: 0.8rem; }
+  .doc-card-wrap {
+    background: var(--bg-card);
+    border: 1px solid var(--border-hi);
+    border-radius: 16px;
+    padding: 2rem 2.2rem;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  }
+  h1, h2, h3, h4 { color: var(--text); line-height: 1.28; }
+  h1 { font-size: 1.85rem; margin-top: 0; border-bottom: 1px solid var(--border); padding-bottom: 0.65rem; }
+  h2 { font-size: 1.35rem; margin-top: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.4rem; color: var(--cyan); }
+  h3 { font-size: 1.1rem; margin-top: 1.4rem; color: var(--green); }
+  p, li { color: #dbeafe; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.86em;
+    background: rgba(148, 163, 184, 0.16);
+    padding: 0.12rem 0.38rem;
+    border-radius: 5px;
+    color: #f1f5f9;
+  }
+  pre {
+    background: #050811;
+    border: 1px solid var(--border-hi);
+    border-radius: 10px;
+    padding: 1rem 1.15rem;
+    overflow-x: auto;
+  }
+  pre code { background: none; padding: 0; color: #e2e8f0; }
+  blockquote {
+    margin: 1rem 0;
+    padding: 0.85rem 1.15rem;
+    border-left: 4px solid var(--cyan);
+    background: rgba(56, 189, 248, 0.08);
+    border-radius: 0 10px 10px 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.15rem 0;
+    font-size: 0.88rem;
+    background: var(--bg-card-alt);
+    border: 1px solid var(--border-hi);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  th, td {
+    padding: 0.6rem 0.75rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--cyan);
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 0.76rem;
+    letter-spacing: 0.04em;
+  }
+  tr:last-child td { border-bottom: none; }
+  hr { border: 0; border-top: 1px solid var(--border-hi); margin: 1.75rem 0; }
+  .doc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 1rem;
+    margin-top: 1.25rem;
+  }
+  .doc-card {
+    background: var(--bg-card-alt);
+    border: 1px solid var(--border-hi);
+    border-radius: 12px;
+    padding: 1.1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .doc-card:hover { border-color: var(--cyan); text-decoration: none; }
+  .doc-card strong { color: var(--text); font-size: 1rem; }
+  .doc-card span { color: var(--text-muted); font-size: 0.83rem; }
+  .doc-footer {
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+  }
+</style>
+</head>
+<body>
+  <div class="tc-bg-watermark" aria-hidden="true">
+    <img src="/medusa-logo.png" onerror="this.onerror=null;this.src='/medusa-logo.svg'" alt="" />
+    <img src="/tangleclaw-logo.png" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/Jason-Vaughan/project-assets/main/tangleclaw-logo.png'" alt="" />
+  </div>
+  <header class="doc-nav">
+    <a class="doc-brand" href="/docs/MASTER_SSOT.html">
+      <img class="logo-medusa" src="/medusa-logo.png" onerror="this.onerror=null;this.src='/medusa-logo.svg'" alt="Medusa" />
+      <span class="doc-brand-badge">MEDUSA</span>
+      <img class="logo-tc" src="/tangleclaw-logo.png" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/Jason-Vaughan/project-assets/main/tangleclaw-logo.png'" alt="TangleClaw" />
+      <span>Medusa Master SSOT &amp; Docs · <em>TangleClaw'd into existence</em></span>
+    </a>
+    <nav class="doc-links">
+      <a href="/docs/MASTER_SSOT.html" style="color:#fbbf24;font-weight:800;">⭐ Master SSOT</a>
+      <a href="/docs/" style="color:#38bdf8;font-weight:700;">📚 All Docs (18)</a>
+      <a href="/roadmap/" style="color:#c084fc;font-weight:700;">🗺️ Roadmap Board</a>
+      <a href="/reports/" style="color:#34d399;font-weight:700;">📊 Sprint Reports Hub</a>
+      <a href="/reports/v1.3.0/" style="color:#34d399;font-weight:800;">🟢 v1.3.0 Final Report</a>
+      <a href="/docs/OBSERVER_LEDGER_MEDUSA_FLEET_2026.html" style="color:#fbbf24;font-weight:700;">🔭 O-Gate Ledger</a>
+      <a href="/reports/v1.1.0-phase1/" style="color:#38bdf8;font-weight:700;">🔬 v1.1.0 Phase 1</a>
+      <a href="/reports/v1.0.0-rc2/" style="color:#94a3b8;font-weight:700;">📄 v1.0.0-rc2</a>
+      <a href="https://github.com/Jason-Vaughan/Medusa/milestones?state=closed" target="_blank" rel="noopener">🏁 Milestones (3/3)</a>
+      <a href="https://github.com/Jason-Vaughan/Medusa" target="_blank" rel="noopener">🐙 GitHub Repo</a>
+    </nav>
+  </header>
+  <main class="doc-main">
+    <section class="ssot-hero">
+      <div style="font-size:.76rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#34d399;margin-bottom:.35rem;">
+        ● SINGLE-BOOKMARK COMMAND CENTER · 100% SPRINT COMPLETION (v1.0.0-rc2 → v1.3.0) · 10/10 ISSUES CLOSED · O-GATE CERTIFIED
+      </div>
+      <div style="font-size:1.25rem;font-weight:800;color:#f8fafc;">Medusa Master Artifact, 9-Codec × Monad-1 Benchmark &amp; Observer Telemetry Navigator</div>
+      <div class="ssot-grid">
+        <a class="ssot-tile" href="/docs/MASTER_SSOT.html">
+          <strong>⭐ Master SSOT Index</strong>
+          <span>Single source of truth for all 4 shipped waves, 8 fleet lanes, charters, specs &amp; 10 closed GitHub issues</span>
+        </a>
+        <a class="ssot-tile" href="/roadmap/">
+          <strong>🗺️ Interactive 4-Wave Roadmap</strong>
+          <span>v1.0.0-rc2, v1.1.0, v1.2.0 &amp; v1.3.0 100% Shipped · PRs #65, #68, #69, #77–#82 Merged (@ 8bcd8534)</span>
+        </a>
+        <a class="ssot-tile" href="/reports/v1.3.0/">
+          <strong>🟢 Final v1.3.0 Sprint Report</strong>
+          <span>Full 8-section SPRINT_REPORT_CONTRACT v2.0.0 report (392 Jest + 153 Pytest PASS · 27 Live Monad-1 Evals)</span>
+        </a>
+        <a class="ssot-tile" href="/docs/OBSERVER_LEDGER_MEDUSA_FLEET_2026.html">
+          <strong>🔭 O-Gate Observer Telemetry Ledger</strong>
+          <span>11-Measure Process Audit by Medusa-Obsr (#171): 2h 18m total sprint, 20 R-Gate rounds, Top 3 Recommendations</span>
+        </a>
+      </div>
+    </section>
+    <div class="doc-card-wrap">
+      <h1>Efficient Agent-to-Agent Communication: Architecture, Research Plan &amp; Latent Feasibility Study</h1>
+<ul>
+<li><strong>Issue:</strong> <a href="https://github.com/Jason-Vaughan/Medusa/issues/71" target="_blank" rel="noopener">Medusa #71</a></li>
+<li><strong>Branch:</strong> <code>experiment/agent-communication-protocols</code></li>
+<li><strong>Status:</strong> Experimental Research Spike (Isolated from Production Defaults)</li>
+</ul>
+<hr>
+<h2>1. Executive Summary &amp; Research Hypothesis</h2>
+<p>Multi-agent orchestration platforms such as TangleClaw + Medusa exchange hundreds of coordination messages per sprint (task dispatches, exact-head PR review envelopes, multi-finding HOLD reports, A-Gate architectural rulings, dependency updates, and chunk completion receipts). Today, these messages are transmitted as rich English markdown prose (<code>nl-baseline-v1</code>).</p>
+<p>A recent hackathon demonstration claimed that replacing natural-language agent messages with graph structures yielded dramatic token savings and &quot;zero hallucinations.&quot; <strong>We treat both claims with rigorous scientific skepticism:</strong></p>
+<ol>
+<li><strong>Tokenization Reality:</strong> When an LLM communicates via a JSON graph or structured DSL over standard model APIs (Anthropic Messages API, OpenAI Responses/Chat API, Gemini API), the serialized representation is still tokenized into subword tokens by the model's BPE/SentencePiece tokenizer. Verbose JSON keys, repeated node schemas, and UUIDs can easily consume <em>more</em> tokens than concise domain notation unless carefully designed.</li>
+<li><strong>Hallucination Reality:</strong> Structural or schema validity ($\text{valid}(G) = \text{true}$) only guarantees that a message conforms to a grammar or graph metamodel. It does <strong>not</strong> guarantee semantic truth. An agent can emit a schema-valid graph edge <code>(&quot;PR#69&quot;, &quot;CERTIFIED_AT_SHA&quot;, &quot;deadbeef&quot;)</code> where <code>&quot;deadbeef&quot;</code> does not exist in Git, or claim <code>(&quot;TestSuite&quot;, &quot;PASSED&quot;, &quot;252/252&quot;)</code> when tests failed, or silently omit a binding constraint (<code>&quot;bind_host=127.0.0.1&quot;</code>).</li>
+</ol>
+<h3>Primary Hypothesis</h3>
+<blockquote><p style="margin:.3rem 0;"><strong>H1 (Efficiency):</strong> Compact machine-oriented representations that eliminate narrative prose and redundant shared state (<code>compact-json-v1</code>, <code>graph-delta-v1</code>, and especially <code>typed-cmd-v1</code>) can reduce cumulative multi-turn input/output tokens by $\ge 40\%$ compared to natural-language markdown prose (<code>nl-baseline-v1</code>), whereas naive full-graph serialization (<code>graph-v1</code>) will suffer from structural token overhead on short exchanges.</p><p style="margin:.3rem 0;"><strong>H2 (Correctness &amp; Grounding):</strong> Structured codecs paired with <strong>deterministic semantic &amp; state-grounding validators</strong> (checking mandatory fields, constraint retention, state version digests, and authoritative artifact references) can catch both structural omissions and verifiable state contradictions that free-form prose obscures—but <strong>no communication format by itself prevents ungrounded factual hallucinations</strong> without external state verification.</p></blockquote>
+<hr>
+<h2>2. Existing Medusa Architecture &amp; Non-Negotiable Boundaries</h2>
+<h3>2.1 Current Medusa Message Flow</h3>
+<ol>
+<li><strong>Switchboard Hub (<code>src/medusa/medusa-server.js</code>):</strong></li>
+</ol>
+<ul>
+<li>Exposes <code>POST /messages/direct</code>, <code>POST /messages/broadcast</code>, <code>GET /messages/workspace/:id</code>, <code>POST /messages/ack</code>, <code>GET /messages/workspace/:id/peek</code>, and <code>GET /messages/receipts/:idempotencyKey</code>.</li>
+<li>Enqueues every direct message into <code>this.offlineQueues</code> (durable store-and-forward) and atomically writes <code>medusa-registry.json</code> via temp-file-and-rename (<code>saveRegistry({ throwOnError: true })</code>) <strong>before</strong> live WebSocket delivery (<code>Medusa#67</code> / <code>PR #69</code>).</li>
+<li>Retains messages in the workspace queue even when delivered live over WebSocket until the recipient explicitly calls <code>POST /messages/ack</code> (<code>Medusa#33</code>, <code>Medusa#44</code>, <code>Medusa#64</code>).</li>
+</ul>
+<ol>
+<li><strong>A2A Mesh Node (<code>src/a2a_node/</code>):</strong></li>
+</ol>
+<ul>
+<li>Provides SQLAlchemy ledger persistence (<code>MessageEntry</code>, <code>TaskEntry</code>), HMAC-SHA256 replay protection (<code>300s</code> window), and gossip propagation.</li>
+</ul>
+<h3>2.2 Experimental Isolation Boundaries</h3>
+<p>To ensure zero risk to live TangleClaw + Medusa operations:</p>
+<ol>
+<li><strong>Production wire compatibility:</strong> In Medusa, <code>msgPayload.message</code> remains a string (or backwards-compatible envelope) and all transport fields (<code>id</code>, <code>from</code>, <code>to</code>, <code>timestamp</code>, <code>idempotencyKey</code>) remain untouched by codecs.</li>
+<li><strong>Authority separation:</strong> Medusa transports, validates, and decodes communication envelopes; <strong>TangleClaw</strong> remains the sole authority for project state, role permissions, holds, and chunk receipts (<code>TangleClaw#1889</code>).</li>
+<li><strong>Human auditability:</strong> Every experimental codec MUST emit a deterministic <code>humanAuditText</code> rendering alongside its compact <code>wireText</code> so operators inspecting logs or the TangleClaw UI never lose visibility.</li>
+<li><strong>Fail-safe fallback:</strong> Unknown codec IDs or unsupported schema versions fail closed with structured validation errors (<code>UNSUPPORTED_CODEC</code>, <code>SCHEMA_VERSION_MISMATCH</code>) rather than silently corrupting state.</li>
+</ol>
+<hr>
+<h2>3. Candidate Communication Methods (A–F)</h2>
+<h3>Condition A — Conventional Natural Language (<code>nl-baseline-v1</code>)</h3>
+<ul>
+<li><strong>Mechanism:</strong> Standard multi-paragraph English markdown used in current Medusa fleet operations (full prose headers, narrative context, markdown bullet lists, and polite conversational framing).</li>
+<li><strong>Role:</strong> Control baseline for token count, byte size, latency, and semantic extraction fidelity.</li>
+</ul>
+<h3>Condition B — Compact Structured JSON (<code>compact-json-v1</code>)</h3>
+<ul>
+<li><strong>Mechanism:</strong> Versioned, schema-validated JSON envelopes using concise canonical keys (<code>v</code>, <code>k</code> kind, <code>id</code>, <code>s</code> sender, <code>r</code> recipient, <code>p</code> payload, <code>c</code> constraints, <code>e</code> evidence, <code>ref</code> artifact references) and omitting narrative boilerplate.</li>
+<li><strong>Supported Intent Kinds:</strong></li>
+<li><code>task.assign</code>, <code>task.ack</code>, <code>review.request</code>, <code>review.findings</code>, <code>decision.escalate</code>, <code>decision.verdict</code>, <code>dependency.notify</code>, <code>state.update</code>, <code>chunk.receipt</code>, <code>error.report</code>.</li>
+</ul>
+<h3>Condition C — Property Graph Communication (<code>graph-v1</code>)</h3>
+<ul>
+<li><strong>Mechanism:</strong> Represents each message as a self-contained property subgraph $G = (V, E)$:</li>
+<li><strong>Nodes ($V$):</strong> Typed entities (<code>Agent</code>, <code>Issue</code>, <code>PullRequest</code>, <code>Commit</code>, <code>File</code>, <code>Finding</code>, <code>Constraint</code>, <code>TestRun</code>, <code>Decision</code>, <code>TaskCar</code>).</li>
+<li><strong>Edges ($E$):</strong> Directed typed relationships (<code>ASSIGNED_TO</code>, <code>MODIFIES</code>, <code>DEPENDS_ON</code>, <code>BLOCKS</code>, <code>CERTIFIES</code>, <code>REJECTS</code>, <code>REQUIRES_CONSTRAINT</code>, <code>EVIDENCED_BY</code>).</li>
+<li><strong>Trade-off under test:</strong> Tests whether explicit relational structure improves multi-hop dependency and constraint tracking vs. whether JSON graph syntax (<code>nodes</code>/<code>edges</code> arrays) inflates token usage.</li>
+</ul>
+<h3>Condition D — Shared State with Graph-Delta Communication (<code>graph-delta-v1</code>)</h3>
+<ul>
+<li><strong>Mechanism:</strong> Participants maintain a synchronized, versioned <code>SharedGraphStore</code> ($G_0 \xrightarrow{\Delta_1} G_1 \xrightarrow{\Delta_2} \dots \xrightarrow{\Delta_n} G_n$).</li>
+<li><strong>Wire Payload:</strong> Transmits only:</li>
+<li><code>baseVersion</code> ($v_{n-1}$), <code>targetVersion</code> ($v_n$), <code>baseDigest</code>, and <code>targetDigest</code> (truncated SHA-256 of canonical graph state).</li>
+<li>Compact delta operations: <code>upsertNodes</code>, <code>removeNodes</code>, <code>upsertEdges</code>, <code>removeEdges</code>, and a lightweight <code>focus</code> pointer naming the active event node.</li>
+<li><strong>Resilience Mechanisms:</strong></li>
+<li><strong>Optimistic Concurrency Detection:</strong> If a sender's <code>baseVersion</code> or <code>baseDigest</code> does not match the receiver's current state (e.g., concurrent writes from two Builders), <code>decode()</code> flags a deterministic <code>VERSION_CONFLICT</code> or <code>DIGEST_MISMATCH</code>.</li>
+<li><strong>Missed-Delta / Reconnect Recovery:</strong> If a participant disconnects and misses $\Delta_k \dots \Delta_{k+m}$, the receiver detects the version gap (<code>MISSING_BASE_VERSION</code>) and requests a compact state snapshot or delta range replay.</li>
+</ul>
+<h3>Condition E — Typed Commands &amp; Artifact References (<code>typed-cmd-v1</code>)</h3>
+<ul>
+<li><strong>Mechanism:</strong> Inspired by functional RPC / CLI grammar and content-addressed references. Represents coordination acts as single-line canonical command expressions with typed key-value arguments and <code>@ref</code> pointers:</li>
+</ul>
+<pre><code>  !v1 review.request id=&quot;msg-102&quot; from=&quot;Medusa-Lane-A&quot; to=&quot;Medusa-PRR&quot; issue=[67,64] pr=69 repo=&quot;Jason-Vaughan/Medusa&quot; base=&quot;main&quot; head=&quot;4c3d6bc&quot; scope=[&quot;src/medusa/medusa-server.js&quot;,&quot;WS_CONSUMER_CONTRACT.md&quot;] tests=&quot;15/15:252/252&quot; constraints=[&quot;bind=127.0.0.1&quot;,&quot;hmac_window=300&quot;]</code></pre>
+<ul>
+<li><strong>Trade-off under test:</strong> Evaluates whether a grammar designed specifically for BPE token efficiency and zero JSON nesting overhead outperforms both <code>compact-json-v1</code> and <code>graph-v1</code> while retaining 100% deterministic parseability and validation.</li>
+</ul>
+<hr>
+<h2>4. Approach F — Direct Latent Communication Feasibility Study (Research Track)</h2>
+<h3>4.1 What Is Direct Latent Communication?</h3>
+<p>In natural-language or structured-text communication (Approaches A–E), Agent 1 projects its final hidden states $h_t \in \mathbb{R}^{d_{\text{model}}}$ through its unembedding matrix $W_U$ and softmax layer to sample discrete tokens $w_1, \dots, w_k \in \mathcal{V}$, serializes them to UTF-8 bytes, transmits them over HTTP/WebSocket, and Agent 2 re-tokenizes and re-embeds those discrete tokens through $W_E$.</p>
+<p><strong>Direct latent communication</strong> proposes bypassing discrete token decoding (<code>unembed -&gt; sample -&gt; detokenize -&gt; tokenize -&gt; embed</code>) by directly transmitting continuous internal representations between agents:</p>
+<ol>
+<li><strong>Last-Layer Hidden State / Continuous Thought Vectors (e.g., Coconut, LatentMAS, Soft-Prompt Handoff):</strong> Passing continuous vectors $z_1, \dots, z_m \in \mathbb{R}^d$ directly into the recipient model's input embedding layer (<code>inputs_embeds</code>).</li>
+<li><strong>KV-Cache Sharing / Prefix Injection:</strong> Sharing key-value attention tensors $\{(K^{(\ell)}, V^{(\ell)})\}_{\ell=1}^L$ across agents running on the same model backbone.</li>
+<li><strong>Cross-Model Latent Projection Adapters:</strong> Training a learned linear or MLP projection $P_{A \to B}: \mathbb{R}^{d_A} \to \mathbb{R}^{d_B}$ to map hidden states between two different model architectures.</li>
+</ol>
+<h3>4.2 Critical Evaluation Against Medusa &amp; TangleClaw Requirements</h3>
+<table><thead><tr><th>Evaluation Dimension</th><th>Homogenous Open-Weight Models (Same Checkpoint, e.g., Llama-3.3-70B -&gt; Llama-3.3-70B)</th><th>Heterogeneous Frontier + Open-Weight Fleet (Claude + Codex + Gemini + Local Open-Weight)</th></tr></thead>
+<tbody><tr><td><strong>Bypasses Natural-Language Tokenization?</strong></td><td><strong>Yes</strong> (if transferring raw <code>inputs_embeds</code> or KV-cache tensors directly between local inference workers).</td><td><strong>No.</strong> Frontier APIs expose only text/token/tool endpoints; any vector serialized over text APIs is worse than text.</td></tr><tr><td><strong>Requires Identical Model Architecture &amp; Weights?</strong></td><td><strong>Yes</strong> for training-free KV-cache or <code>inputs_embeds</code> handoff (even a minor fine-tune shifts activation geometry).</td><td><strong>Incompatible without trained adapters.</strong> Different hidden dimensions ($d_{\text{model}}$), layer counts ($L$), attention head layouts (GQA/MLA), and RoPE bases make raw tensors incompatible.</td></tr><tr><td><strong>Requires Shared Tokenizer?</strong></td><td>Bypassed for hidden-state steps, though still needed for grounding initial/final text.</td><td>N/A (latent spaces are non-isomorphic across model families).</td></tr><tr><td><strong>Requires Fine-Tuning or Custom Inference Stack?</strong></td><td><strong>Yes.</strong> Standard autoregressive models trained on discrete token embeddings often degrade out-of-distribution when fed raw last-layer hidden states without continuous-thought fine-tuning (as shown in Coconut / LatentMAS). Requires custom vLLM/SGLang tensor endpoints.</td><td><strong>Requires per-pair adapter training</strong> ($O(N^2)$ adapters for $N$ model families) retrained on every provider model version bump.</td></tr><tr><td><strong>Supported by Current Claude, Codex, or Antigravity Interfaces?</strong></td><td><strong>No.</strong></td><td><strong>No.</strong> Neither Anthropic (Claude Code), OpenAI (Codex), nor Google (Antigravity/Gemini) exposes raw residual-stream hidden state export or <code>inputs_embeds</code> injection in their agent/chat APIs.</td></tr><tr><td><strong>Payload Size &amp; Transport Cost</strong></td><td><strong>Much larger on the wire than text!</strong> A single token's KV-cache across 80 layers in FP16 can be $160\text{ KB}$–$512\text{ KB}$, whereas a 50-token <code>typed-cmd-v1</code> message is $&lt; 300\text{ bytes}$.</td><td>Infeasible over JSON/WebSocket switchboards without high-bandwidth tensor IPC (RDMA/gRPC).</td></tr><tr><td><strong>Human Inspectability &amp; Governance Auditability</strong></td><td><strong>Opaque.</strong> Operators and PR Reviewers cannot read raw floating-point tensors without a trained decoder, violating Medusa's human-auditability and TangleClaw's deterministic governance rules.</td><td><strong>Opaque.</strong> Cannot be deterministically verified by runtime security gates (<code>Rule #282</code>, <code>A-Gate</code>, <code>R-Gate</code>).</td></tr></tbody>
+</table>
+<h3>4.3 Feasibility Verdict on Approach F</h3>
+<ol>
+<li><strong>Why JSON Graphs Are Not Latent Communication:</strong> Any claim that sending JSON graphs between Claude/Codex/Gemini agents constitutes &quot;latent communication&quot; or &quot;bypasses tokenization&quot; is technically false. JSON graphs are discrete UTF-8 strings processed through the standard BPE tokenizer.</li>
+<li><strong>Current Fleet Verdict:</strong> For TangleClaw's multi-provider elastic fleet (<code>claude</code>, <code>codex</code>, <code>antigravity</code>), <strong>direct latent communication is infeasible today</strong> because frontier APIs do not expose continuous <code>inputs_embeds</code> or KV-cache ports, latent spaces are non-isomorphic across providers, and opaque vectors break deterministic runtime governance.</li>
+<li>*<em>Where Latent Communication </em>Could<em> Apply in Future Research:<strong> Only inside a homogenous local open-weight sub-swarm (e.g., two local vLLM workers running the exact same checkpoint on the same Apple Silicon / Linux GPU host exchanging prefix KV-caches for shared repo context). Even there, </strong>KV-cache prefix sharing</em>* (reusing prefill compute on shared files) is practical and lossless, whereas free-form continuous latent dialogue requires specialized fine-tuning and sacrifices human auditability.</li>
+<li><strong>Actionable Decision:</strong> Do <strong>not</strong> implement fake latent communication in Medusa's runtime codec suite. Instead, focus empirical engineering on <strong>Approaches B (<code>compact-json-v1</code>), C (<code>graph-v1</code>), D (<code>graph-delta-v1</code>), and E (<code>typed-cmd-v1</code>)</strong>, which work across <strong>all</strong> model families (<code>claude</code>, <code>codex</code>, <code>antigravity</code>, and open-weight models) today with 100% deterministic auditability.</li>
+</ol>
+    </div>
+    <footer class="doc-footer">
+      Document: <code>docs/research/AGENT_COMMUNICATION_RESEARCH.md</code> · <em>TangleClaw'd into existence — Built by TangleClaw (Project: Medusa-PM #2)</em> · Auto-synchronized on file save
+    </footer>
+  </main>
+</body>
+</html>

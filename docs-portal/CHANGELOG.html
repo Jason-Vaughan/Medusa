@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CHANGELOG · Medusa Master SSOT &amp; Documentation Portal</title>
+  <style>
+  :root {
+    --bg: #070b14;
+    --bg-card: #0f172a;
+    --bg-card-alt: #131c31;
+    --border: #1e293b;
+    --border-hi: #334155;
+    --text: #f8fafc;
+    --text-muted: #94a3b8;
+    --cyan: #38bdf8;
+    --green: #34d399;
+    --purple: #c084fc;
+    --amber: #fbbf24;
+    --rose: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    background: radial-gradient(circle at 15% 0%, #0f1f3d 0%, var(--bg) 45%);
+    color: var(--text);
+    line-height: 1.62;
+    min-height: 100vh;
+  }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .tc-bg-watermark {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4vw;
+    overflow: hidden;
+  }
+  .tc-bg-watermark img {
+    width: min(44vw, 520px);
+    height: min(44vw, 520px);
+    object-fit: contain;
+    opacity: 0.065;
+    filter: drop-shadow(0 0 48px rgba(56, 189, 248, 0.16));
+    user-select: none;
+  }
+  .doc-nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(7, 11, 20, 0.9);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0.7rem 1.4rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .doc-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 800;
+    font-size: 0.96rem;
+    color: var(--text);
+  }
+  .doc-brand:hover { text-decoration: none; }
+  .doc-brand img.logo-medusa {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    object-fit: contain;
+    background: rgba(52, 211, 153, 0.12);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+    padding: 2px;
+  }
+  .doc-brand img.logo-tc {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    object-fit: contain;
+  }
+  .doc-brand-badge {
+    padding: 0.18rem 0.55rem;
+    border-radius: 7px;
+    background: linear-gradient(135deg, var(--green), var(--cyan));
+    color: #070b14;
+    font-weight: 900;
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+  }
+  .doc-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.95rem;
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+  .doc-links a { color: var(--text-muted); }
+  .doc-links a:hover { color: var(--cyan); text-decoration: none; }
+  .doc-main {
+    position: relative;
+    z-index: 1;
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 4rem;
+  }
+  .ssot-hero {
+    background: linear-gradient(145deg, rgba(15, 23, 42, 0.96), rgba(30, 27, 75, 0.72));
+    border: 1px solid var(--border-hi);
+    border-radius: 16px;
+    padding: 1.5rem 1.75rem;
+    margin-bottom: 1.75rem;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.4);
+  }
+  .ssot-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .ssot-tile {
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid var(--border-hi);
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .ssot-tile:hover {
+    border-color: var(--cyan);
+    transform: translateY(-2px);
+    text-decoration: none;
+  }
+  .ssot-tile strong { color: var(--text); font-size: 0.95rem; }
+  .ssot-tile span { color: var(--text-muted); font-size: 0.8rem; }
+  .doc-card-wrap {
+    background: var(--bg-card);
+    border: 1px solid var(--border-hi);
+    border-radius: 16px;
+    padding: 2rem 2.2rem;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  }
+  h1, h2, h3, h4 { color: var(--text); line-height: 1.28; }
+  h1 { font-size: 1.85rem; margin-top: 0; border-bottom: 1px solid var(--border); padding-bottom: 0.65rem; }
+  h2 { font-size: 1.35rem; margin-top: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.4rem; color: var(--cyan); }
+  h3 { font-size: 1.1rem; margin-top: 1.4rem; color: var(--green); }
+  p, li { color: #dbeafe; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.86em;
+    background: rgba(148, 163, 184, 0.16);
+    padding: 0.12rem 0.38rem;
+    border-radius: 5px;
+    color: #f1f5f9;
+  }
+  pre {
+    background: #050811;
+    border: 1px solid var(--border-hi);
+    border-radius: 10px;
+    padding: 1rem 1.15rem;
+    overflow-x: auto;
+  }
+  pre code { background: none; padding: 0; color: #e2e8f0; }
+  blockquote {
+    margin: 1rem 0;
+    padding: 0.85rem 1.15rem;
+    border-left: 4px solid var(--cyan);
+    background: rgba(56, 189, 248, 0.08);
+    border-radius: 0 10px 10px 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.15rem 0;
+    font-size: 0.88rem;
+    background: var(--bg-card-alt);
+    border: 1px solid var(--border-hi);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  th, td {
+    padding: 0.6rem 0.75rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--cyan);
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 0.76rem;
+    letter-spacing: 0.04em;
+  }
+  tr:last-child td { border-bottom: none; }
+  hr { border: 0; border-top: 1px solid var(--border-hi); margin: 1.75rem 0; }
+  .doc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 1rem;
+    margin-top: 1.25rem;
+  }
+  .doc-card {
+    background: var(--bg-card-alt);
+    border: 1px solid var(--border-hi);
+    border-radius: 12px;
+    padding: 1.1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .doc-card:hover { border-color: var(--cyan); text-decoration: none; }
+  .doc-card strong { color: var(--text); font-size: 1rem; }
+  .doc-card span { color: var(--text-muted); font-size: 0.83rem; }
+  .doc-footer {
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+  }
+</style>
+</head>
+<body>
+  <div class="tc-bg-watermark" aria-hidden="true">
+    <img src="/medusa-logo.png" onerror="this.onerror=null;this.src='/medusa-logo.svg'" alt="" />
+    <img src="/tangleclaw-logo.png" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/Jason-Vaughan/project-assets/main/tangleclaw-logo.png'" alt="" />
+  </div>
+  <header class="doc-nav">
+    <a class="doc-brand" href="/docs/MASTER_SSOT.html">
+      <img class="logo-medusa" src="/medusa-logo.png" onerror="this.onerror=null;this.src='/medusa-logo.svg'" alt="Medusa" />
+      <span class="doc-brand-badge">MEDUSA</span>
+      <img class="logo-tc" src="/tangleclaw-logo.png" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/Jason-Vaughan/project-assets/main/tangleclaw-logo.png'" alt="TangleClaw" />
+      <span>Medusa Master SSOT &amp; Docs · <em>TangleClaw'd into existence</em></span>
+    </a>
+    <nav class="doc-links">
+      <a href="/docs/MASTER_SSOT.html" style="color:#fbbf24;font-weight:800;">⭐ Master SSOT</a>
+      <a href="/docs/" style="color:#38bdf8;font-weight:700;">📚 All Docs (18)</a>
+      <a href="/roadmap/" style="color:#c084fc;font-weight:700;">🗺️ Roadmap Board</a>
+      <a href="/reports/" style="color:#34d399;font-weight:700;">📊 Sprint Reports Hub</a>
+      <a href="/reports/v1.3.0/" style="color:#34d399;font-weight:800;">🟢 v1.3.0 Final Report</a>
+      <a href="/docs/OBSERVER_LEDGER_MEDUSA_FLEET_2026.html" style="color:#fbbf24;font-weight:700;">🔭 O-Gate Ledger</a>
+      <a href="/reports/v1.1.0-phase1/" style="color:#38bdf8;font-weight:700;">🔬 v1.1.0 Phase 1</a>
+      <a href="/reports/v1.0.0-rc2/" style="color:#94a3b8;font-weight:700;">📄 v1.0.0-rc2</a>
+      <a href="https://github.com/Jason-Vaughan/Medusa/milestones?state=closed" target="_blank" rel="noopener">🏁 Milestones (3/3)</a>
+      <a href="https://github.com/Jason-Vaughan/Medusa" target="_blank" rel="noopener">🐙 GitHub Repo</a>
+    </nav>
+  </header>
+  <main class="doc-main">
+    <section class="ssot-hero">
+      <div style="font-size:.76rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#34d399;margin-bottom:.35rem;">
+        ● SINGLE-BOOKMARK COMMAND CENTER · 100% SPRINT COMPLETION (v1.0.0-rc2 → v1.3.0) · 10/10 ISSUES CLOSED · O-GATE CERTIFIED
+      </div>
+      <div style="font-size:1.25rem;font-weight:800;color:#f8fafc;">Medusa Master Artifact, 9-Codec × Monad-1 Benchmark &amp; Observer Telemetry Navigator</div>
+      <div class="ssot-grid">
+        <a class="ssot-tile" href="/docs/MASTER_SSOT.html">
+          <strong>⭐ Master SSOT Index</strong>
+          <span>Single source of truth for all 4 shipped waves, 8 fleet lanes, charters, specs &amp; 10 closed GitHub issues</span>
+        </a>
+        <a class="ssot-tile" href="/roadmap/">
+          <strong>🗺️ Interactive 4-Wave Roadmap</strong>
+          <span>v1.0.0-rc2, v1.1.0, v1.2.0 &amp; v1.3.0 100% Shipped · PRs #65, #68, #69, #77–#82 Merged (@ 8bcd8534)</span>
+        </a>
+        <a class="ssot-tile" href="/reports/v1.3.0/">
+          <strong>🟢 Final v1.3.0 Sprint Report</strong>
+          <span>Full 8-section SPRINT_REPORT_CONTRACT v2.0.0 report (392 Jest + 153 Pytest PASS · 27 Live Monad-1 Evals)</span>
+        </a>
+        <a class="ssot-tile" href="/docs/OBSERVER_LEDGER_MEDUSA_FLEET_2026.html">
+          <strong>🔭 O-Gate Observer Telemetry Ledger</strong>
+          <span>11-Measure Process Audit by Medusa-Obsr (#171): 2h 18m total sprint, 20 R-Gate rounds, Top 3 Recommendations</span>
+        </a>
+      </div>
+    </section>
+    <div class="doc-card-wrap">
+      <h1>CHANGELOG</h1>
+<h2>[Unreleased]</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Issue #76 (PR #82): Opt-In Experimental Codec Negotiation (<code>MedusaServer</code> &amp; <code>MedusaClient</code>).</strong> Added opt-in <code>codec</code>, <code>codecEnvelope</code>, and <code>canonicalMessage</code> negotiation on <code>POST /messages/direct</code> and <code>MedusaClient</code> with per-recipient stateful snapshot hydration (<code>symbolTable</code>, <code>baseState</code>, <code>baseGraph</code>, <code>artifacts</code>), SHA-256 blackboard digest verification (<code>store.put(value)</code>), workspace ID/name alias resolution (<code>recipientsMatch()</code>), post-encode structural validation, and 100% <code>#67</code> idempotency parity (#76).</li>
+<li><strong>Issue #74 (PR #81): 9-Codec <code>CodecRegistry</code>, <code>LiveModelAdapter</code>, and 27-Call Live Monad-1 Evaluation Matrix.</strong> Registered all 9 pluggable A2A codecs (<code>nl-baseline-v1</code> through <code>blackboard-ref-v1</code>) in <code>CodecRegistry</code>, expanded the 10-scenario benchmark harness (<code>49</code> messages), and evaluated all 9 codecs live against Monad-1's open-weight Ollama models (<code>qwen3-coder-next:q4_K_M</code> <code>9/9 100%</code>, <code>qwen3.6:35b-a3b (think: false)</code> <code>9/9 100%</code>, <code>gpt-oss:120b</code> <code>7/9 77.8%</code>) (#74).</li>
+<li><strong>Issue #70 (PR #80): Hub Version &amp; Capability Manifest and <code>hub.version_updated</code> Broadcast.</strong> Exposed <code>version</code>, <code>protocolVersion</code>, <code>gitSha</code>, <code>startedAt</code>, and <code>capabilities</code> on <code>GET /version</code>, <code>GET /health</code>, and WebSocket <code>registered</code>, and added automatic <code>hub.version_updated</code> broadcast with <code>capabilityDelta</code> (<code>added</code>, <code>removed</code>, <code>changed</code>) (#70).</li>
+<li><strong>Issue #72 (PR #79): Positional Tuple Table (<code>tuple-table-v1</code>) &amp; Session Symbol-Interned (<code>dict-intern-v1</code>) Codecs.</strong> Implemented <code>TupleTableCodec</code> and <code>DictionaryInternCodec</code> with atomic <code>SharedSymbolTable</code> batch rollback and marker escaping (#72).</li>
+<li><strong>Issue #73 (PR #78): Flat State-Register Diff (<code>json-patch-v1</code>) &amp; Blackboard Artifact-Reference (<code>blackboard-ref-v1</code>) Codecs.</strong> Implemented <code>JsonPatchDeltaCodec</code> and <code>BlackboardRefCodec</code> with pre-commit <code>target_hash</code> verification and prototype-pollution path guards (#73).</li>
+<li><strong>Issue #67: Durable Send Idempotency &amp; Receipt Reconciliation.</strong> Added caller-supplied <code>idempotencyKey</code> support to <code>POST /messages/direct</code>, atomic persistence of <code>offlineQueues</code> and <code>idempotencyRecords</code> across Hub restarts and session clear/relaunch handoffs, <code>409 IDEMPOTENCY_KEY_CONFLICT</code> refusal on mismatched recipient/payload reuse, and read-only receipt reconciliation via <code>GET /messages/receipts/:idempotencyKey</code> (#67).</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li><strong>Issue #66: Heartbeat Log Deduplication and ISO 8601 Timestamps.</strong> Updated <code>MedusaServer</code> to log listener heartbeats only when a workspace's status is first seen or changes (<code>active</code>/<code>idle</code>), gated per-beat logging behind <code>DEBUG</code>, cleared listener status upon workspace disconnect/deregistration, and prefixed server log lines with ISO 8601 timestamps (#66).</li>
+<li><strong>Issue #64: Preserve Hub Message ID Across A2A Propagation.</strong> Stored the A2A ledger identifier on <code>msgPayload.a2aId</code> instead of overwriting <code>msgPayload.id</code> in <code>POST /messages/direct</code>, preventing ACK and idempotency ID mismatches (#64).</li>
+</ul>
+<h3>Internal</h3>
+<ul>
+<li><strong>Issue #75 (PR #77): TangleClaw Aider &amp; Monad-1 Open-Weight Integration Feedback Report.</strong> Executed Suite A &amp; Suite B <code>EditBlockCoder</code> (<code>SEARCH/REPLACE</code>) benchmarks across <code>qwen3-coder-next:q4_K_M</code>, <code>qwen3.6:35b-a3b</code>, and <code>gpt-oss:120b</code> (<code>docs/research/TANGLECLAW_AIDER_INTEGRATION_FEEDBACK.md</code>) and filed <code>TangleClaw#2961</code> (#75).</li>
+<li><strong>Epic #71 Closeout &amp; <code>O-Gate</code> Observer Telemetry Ledger (<code>OBSERVER_LEDGER_MEDUSA_FLEET_2026.md</code>).</strong> Captured full 11-measure sprint process &amp; timing audit (<code>2h 18m 13s</code> total wall-clock across 6 PRs, <code>37m 03s</code> median PR open-to-merge, <code>20</code> <code>R-Gate</code> review rounds, <code>0</code> merge conflicts), updated <code>MASTER_SSOT.md</code>, <code>ROADMAP.md</code>, <code>/roadmap/</code>, <code>/docs/</code>, and <code>/reports/v1.3.0/</code> (<code>SPRINT_REPORT_CONTRACT v2.0.0</code>), and closed Milestones <code>#1</code>, <code>#2</code>, and <code>#3</code> (#71).</li>
+<li><strong>Issue #71: Agent-to-Agent Communication Research Framework &amp; Benchmark Suite (<code>experiment/agent-communication-protocols</code>).</strong> Added isolated experimental codec framework (<code>src/medusa/experiments/codecs/</code>), implementations of <code>nl-baseline-v1</code>, <code>compact-json-v1</code>, <code>graph-v1</code>, <code>graph-delta-v1</code>, and <code>typed-cmd-v1</code>, direct latent communication feasibility analysis (<code>docs/research/AGENT_COMMUNICATION_RESEARCH.md</code>), TangleClaw integration specification (<code>docs/research/TANGLECLAW_CODEC_INTEGRATION_SPEC.md</code>), and a reproducible 10-scenario benchmark harness (<code>benchmarks/agent-communication/</code>) with 17 unit tests (#71).</li>
+</ul>
+<h2>[1.0.0-rc2] - 2026-08-16</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Issue #31: Direct WebSocket Delivery &amp; Store-and-Forward Queueing.</strong> Implemented a WebSocket-based real-time communication channel on the Medusa Hub supporting direct and broadcast message delivery, with store-and-forward in-memory caching to buffer messages sent to registered but offline workspaces (#31, #25, #26).</li>
+<li><strong>Issue #36: Clean Workspace Deregistration.</strong> Added the <code>DELETE /workspaces/:id</code> HTTP endpoint in <code>medusa-server.js</code> to allow WebSocket clients to cleanly deregister on shutdown and avoid stale leases (#36).</li>
+<li><strong>Issue #49: Loop Discovery and Transcript Retention.</strong> Implemented the <code>GET /loops</code> list endpoint with optional participant filtering, and stored round messages in the <code>messages</code> loop field to support querying the complete loop transcript with <code>include=messages</code> (#49).</li>
+<li><strong>Issue #51: Custom Workspace Registration Names.</strong> Enhanced the WebSocket <code>register</code> frame to accept optional custom <code>name</code> parameters, saving them in the workspace registry (#51).</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li><strong>Issue #27: Enforced Fail-Closed Security.</strong> Removed all default <code>A2A_SECRET</code> fallbacks (such as <code>medusa-please</code>) across the CLI and servers, enforcing a strict fail-closed validation check at startup to protect live deployments (#27).</li>
+<li><strong>Professional Documentation Alignment.</strong> Fully rewrote <code>README.md</code> to establish a professional tone, define the public WebSocket coordination contract, and provide complete step-by-step DIY provisional patent filing guidelines.</li>
+<li><strong>Issue #50: Forced Close Halted Semantics.</strong> Updated loop termination so that a close signal with <code>reason: 'force-done'</code> or <code>forced: true</code> transitions the loop to <code>halted</code> instead of <code>complete</code> (#50).</li>
+<li><strong>Issue #51: Roster Display Name Collisions.</strong> Updated fallback workspace display naming to drop only the trailing hex suffix segment (rather than everything after the first hyphen) to prevent naming collisions (#51).</li>
+<li><strong>Issue #52: Loop Round Advancement.</strong> Appended explicit <code>replyEndpoint</code> and <code>replyInstruction</code> parameters in loop invites to guide target AIs on loop round posts (#52).</li>
+<li><strong>Issue #53: Send-By-Name Ambiguity.</strong> Enhanced <code>resolveWorkspaceId</code> to resolve workspaces by registered name, connection ID, or exact ID, returning a 400 error with matches if a name collision is detected (#53).</li>
+<li><strong>Issue #54: Target-Response Wall-Clock Guard.</strong> Initialized loop <code>startedAt</code> as null and updated it upon the target's first response, so the wall-clock guard counts only from when loop execution actually starts (#54).</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li><strong>Issue #37: Stale Registration Reaping.</strong> Implemented automatic cleanup of disconnected workspaces on WebSocket close and a <code>lastSeen</code> TTL-expire verification check on <code>GET /workspaces</code> query to prevent memory leaks and dead workspace selection (#37).</li>
+<li><strong>Issue #19: Husky Commit Validation.</strong> Resolved test-suite and lock contentions to re-enable strict Husky pre-commit validation gates for commit checks without <code>--no-verify</code> bypasses (#19).</li>
+<li><strong>Issue #47: Loop Invitation Deadlock Fix.</strong> Fixed loop initiation deadlock by enqueuing a loop invitation message to the target workspace's inbox on loop opening (#47).</li>
+</ul>
+<h2>[1.0.0-rc] - 2026-05-24</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Phase 4: Production Readiness (Security &amp; Distribution).</strong></li>
+<li><strong>Autonomous Capacity Expansion:</strong> Formalized the Chunk 34 autonomous scaling protocol with real-time load detection, HITL spawn approval, and graceful self-termination.</li>
+<li><strong>Testing Discipline:</strong> Established strict <code>GEMINI.md</code> rules and a Husky pre-commit hook enforcing Node.js/Python cross-test suite validation.</li>
+<li><strong>Distribution Automation:</strong> Created <code>scripts/build-distribution.sh</code> for generating portable, production-grade <code>.tar.gz</code> artifacts.</li>
+<li><strong>Robust Installer:</strong> Enhanced <code>INSTALL.sh</code> with fail-fast dependency checks and idempotent virtual environment management.</li>
+<li><strong>Upgrade Path:</strong> Formalized documentation for migrating from v0.8.x beta to v1.0-rc.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li><strong>Network Default Hardening:</strong> Services now bind strictly to <code>127.0.0.1</code> by default. Remote coordination now requires explicit opt-in and a TLS wrapper (Tailscale/VPN recommended).</li>
+<li><strong>HMAC Standardization:</strong> Aligned HMAC replay windows to a strict 300s (5-minute) threshold across all components.</li>
+<li><strong>FastAPI Modernization:</strong> Migrated A2A node from deprecated <code>on_event</code> handlers to the modern <code>lifespan</code> context manager.</li>
+<li><strong>Telemetry Exposure:</strong> Expanded <code>/telemetry</code> API to expose <code>messageHistory</code>, enabling end-to-end observability and automated testing of system events.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li><strong>Coverage Gap:</strong> Hit &gt;75% coverage target for core modules (<code>llm.py</code>, <code>tangleclaw.py</code>, <code>supervisor.py</code>, <code>execution.py</code>) with 10+ new targeted test cases.</li>
+<li><strong>Regressions:</strong> Fixed 9 critical regressions in route registration and startup initialization introduced during architectural cleanup.</li>
+<li><strong>Port Conflict Protection:</strong> Configured E2E tests to run on non-colliding port ranges (3900+).</li>
+</ul>
+<h2>[0.8.2-beta] - 2026-05-14</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Issue #19: Advanced Capabilities &amp; Profiles (Dynamic Trust).</strong></li>
+<li><strong>Administrative CLI:</strong> Added <code>medusa a2a profile/grant/peer</code> for mesh-wide governance.</li>
+<li><strong>Scoped Pre-approval:</strong> Pattern-based grants for bypassing HITL prompts in trusted workspaces.</li>
+<li><strong>Ledger Hygiene:</strong> Implemented dual-threshold pruning (7d routine, 30d audit) for tasks and messages.</li>
+<li><strong>Peer Quarantine:</strong> Manual and automatic isolation of rogue nodes with audit trail preservation.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li><strong>Issue #18 Phase 5:</strong> Resolved critical mesh synchronization hangs by standardizing on timezone-naive UTC for SQLite stability.</li>
+<li><strong>Governance Accuracy:</strong> Implemented word-bounded regex for critical keyword detection to prevent 'Scunthorpe Problem' false positives.</li>
+</ul>
+<h2>[0.8.1-beta] - 2026-05-06</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Issue #18 Phase 4: High-Density Mutation Cleanup.</strong> Hardened core component tests to eliminate logic-based survived mutants.</li>
+<li><strong>Enhanced MedusaListener Tests:</strong> Comprehensive coverage for configuration defaults, environment variable overrides (<code>MEDUSA_RESPONSE_MODE</code>, etc.), and complex server availability/recovery logic.</li>
+<li><strong>Hardened MCP Server Tests:</strong> Added AI provider initialization verification and multi-provider fallback routing tests.</li>
+<li><strong>A2A Communication Hardening:</strong> Implemented edge-case handling for empty response bodies and non-2xx status codes in <code>medusa-server.js</code>.</li>
+<li><strong>Mutation Tracking Utility:</strong> Added <code>scripts/summarize-mutants.js</code> for session-to-session resilience monitoring.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li><strong>Stryker Configuration Optimization:</strong> Switched to the <code>command</code> runner for improved reliability in the current environment and refined <code>ignorePatterns</code> to exclude non-JS assets and virtual environments.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li><strong>ConfigManager Logic Branches:</strong> Covered interactive setup and reconfiguration confirmation paths in <code>ConfigManager.test.js</code>.</li>
+</ul>
+<h2>[0.8.0-beta] - 2026-05-06</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Chunk 32: Advanced Task Decomposition 2.0 (Recursive Splitting).</strong> Tasks can now meet complexity thresholds and trigger their own decomposition recursively, up to a limit of 3 levels.</li>
+<li><strong>Dependency Mesh Visualization:</strong> Real-time dependency tracking with visual identifiers in the dashboard.</li>
+<li><strong>Recursive Status Propagation:</strong> Implemented automatic parent completion/failure based on the collective outcome of sub-tasks.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li><strong>Security Hardening (A2A Handshake):</strong> Replaced raw <code>X-Medusa-Secret</code> header transmission with <strong>HMAC-SHA256 signatures</strong> (<code>X-Medusa-Signature</code> and <code>X-Medusa-Timestamp</code>) across all Node.js and Python mesh components.</li>
+<li><strong>Python Standardization:</strong> Replaced deprecated <code>datetime.utcnow()</code> with <code>datetime.now(UTC)</code> throughout the A2A node.</li>
+<li><strong>Pydantic v2 Migration:</strong> Updated A2A models to use <code>model_config = ConfigDict(from_attributes=True)</code>.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li><strong>Test Suite Stabilization:</strong> Fixed 16 failing tests in the A2A ledger and consensus modules, standardizing on AsyncMock and UTC-aware timestamps.</li>
+<li><strong>Zombie Task Recovery:</strong> Fixed regressions in the swarm self-healing logic.</li>
+</ul>
+<h2>[0.7.11-beta] - 2026-05-05</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Chunk 31: Swarm Self-Healing &amp; Auto-Recovery.</strong></li>
+<li><strong>Rogue Node Isolation:</strong> Implemented automatic 'quarantine' status for nodes with excessive consensus conflicts (5+), ignoring their votes in future consensus.</li>
+<li><strong>Zombie Task Scavenger:</strong> Background process that automatically resets tasks claimed by peers that have been offline for &gt;5 minutes.</li>
+<li><strong>Consensus Stress Testing:</strong> New test suite <code>test_consensus_stress.py</code> verifying behavior under partitions and zero-reputation scenarios.</li>
+<li><strong>Conflict Visualization:</strong> Dashboard now shows conflict counts (⚔) and prominent quarantine badges (🚫) on peer cards.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li><strong>A2A Security Hardening:</strong> Removed transmission of raw <code>A2A_SECRET</code> in HTTP headers; shifted to pure HMAC-SHA256 signature verification.</li>
+<li><strong>Session Cache Regression:</strong> Fixed SQLAlchemy session cache issue in partition merge tests.</li>
+<li><strong>Consensus API:</strong> Refactored <code>reach_consensus</code> to handle database sessions explicitly, fixing asynchronous race conditions during gossip sync.</li>
+</ul>
+<h2>[0.7.10-beta] - 2026-04-29</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Issue #12: Agent Capability Profiles + Scoped Pre-approval.</strong></li>
+<li><strong>Layer 1 Autonomy Primitives:</strong> Introduced Capability Profiles for defining versioned, pattern-based tool/command permissions.</li>
+<li><strong>Scoped Grants:</strong> Implemented time-bounded, revocable grants for specific workspaces to bypass per-task HITL prompts.</li>
+<li><strong>Governance Audit:</strong> Added API endpoints for tracking full action history under specific grants (<code>/a2a/audit/grants/{id}</code>) and chronological workspace actions.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li><strong>Deny Wins Globally:</strong> Enforced absolute precedence of 'deny' patterns across all active grants in the <code>GovernanceEngine</code>.</li>
+<li><strong>Workspace Spoofing Protection:</strong> Hardened task creation by extracting trusted workspace identity from HMAC handshake headers.</li>
+<li><strong>Bidding Regression:</strong> Fixed duplicate code block and return logic in <code>heuristics.py</code>.</li>
+<li><strong>Maintenance:</strong> Standardized all <code>datetime</code> usage to timezone-aware UTC across core modules and tests.</li>
+</ul>
+<h2>[0.7.9-beta] - 2026-04-29</h2>
+<h3>Fixed</h3>
+<ul>
+<li><strong>Issue #3:</strong> Implemented honest error propagation from A2A Node to Medusa Bridge.</li>
+<li><strong>Issue #4:</strong> Wired WebSocket push for real-time delivery of direct and broadcast messages.</li>
+<li><strong>Issue #5:</strong> Signed bridge-to-A2A requests with HMAC-SHA256 handshake.</li>
+<li><strong>Issue #6:</strong> Aligned documentation and server logs with WebSocket-only registration architecture.</li>
+<li><strong>Issue #7:</strong> Fixed A2A stall sweeper by including 'running' status in the stall check.</li>
+<li><strong>Issue #8:</strong> Fixed A2A dependency resolver stalls by allowing 'failed' dependencies to unblock tasks and ensuring parent status sync.</li>
+<li><strong>Issue #9:</strong> Resolved workspace registration split-brain by merging <code>workspaceRegistry</code> (persistent) and <code>wsClients</code> (live) as unified sources of truth. Restored missing HTTP registration and messaging endpoints.</li>
+</ul>
+<h2>[0.7.8-beta] - 2026-04-27</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Chunk 25: NODE REPUTATION &amp; DYNAMIC BIDDING THRESHOLDS</strong> completed.</li>
+<li><strong>Node Reputation System:</strong> Implemented <code>ReputationEngine</code> to track long-term peer reliability. Scores are boosted by completions and penalized by failures, stalls, and consensus disagreements.</li>
+<li><strong>Reputation-Aware Yielding:</strong> <code>BiddingHeuristics</code> now factors in peer reputation during strategic yielding. Nodes avoid yielding to unreliable peers (reputation &lt; 0.3).</li>
+<li><strong>Dynamic Bidding Thresholds:</strong> Implemented swarm-health-based confidence adjustments. Nodes become more conservative and selective in bidding when global swarm success rate drops.</li>
+<li><strong>Consensus Dissent Tracking:</strong> Reputation is now penalized for nodes providing minority results in consensus votes.</li>
+</ul>
+<h2>[0.7.7-beta] - 2026-04-27</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Chunk 24: TASK RESILIENCE &amp; GLOBAL CONSENSUS REFINEMENT</strong> completed.</li>
+<li><strong>Health-Based Bidding:</strong> Updated <code>BiddingHeuristics</code> to incorporate real-time resource metrics (CPU, Memory). Nodes now intelligently penalize or auto-reject bids when over-taxed.</li>
+<li><strong>Work Stealing (Stalled Task Recovery):</strong> Implemented <code>Task-Janitor</code> background service to detect stalled <code>claimed</code> tasks and reset them to <code>pending</code> for swarm recovery.</li>
+<li><strong>Automated Re-vote:</strong> Refined <code>reach_consensus</code> with an automated cool-down and re-vote mechanism for handling split-vote conflicts.</li>
+<li><strong>Consensus Escalation:</strong> Deadlocked tasks (3 failed re-votes) now automatically escalate to Human-in-the-Loop approval status.</li>
+<li><strong>Async Heuristics:</strong> Migrated all bidding and strategy evaluation logic to asynchronous patterns for improved non-blocking performance.</li>
+</ul>
+<h2>[0.7.6-beta] - 2026-04-26</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Chunk 23: MESH HYGIENE &amp; RESILIENCE</strong> completed.</li>
+<li><strong>Snapshot Pruning:</strong> Implemented automated pruning of performance snapshots older than 7 days to prevent database bloat.</li>
+<li><strong>Resource Health Telemetry:</strong> Nodes now track and share real-time CPU, Memory, and Load metrics via the gossip protocol.</li>
+<li><strong>Enhanced Security Handshake:</strong> Upgraded P2P authentication with HMAC-SHA256 signatures and timestamp-based replay protection.</li>
+<li><strong>Health-Aware Ledger:</strong> Updated <code>PeerEntry</code> and <code>SyncResponse</code> to synchronize resource health across the mesh.</li>
+</ul>
+<h2>[0.7.5-beta] - 2026-04-17</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Chunk 22: ADVANCED LLM DECOMPOSITION</strong> completed.</li>
+<li><strong>Enhanced Task Decomposition:</strong> Replaced basic decomposition with advanced LLM-powered logic using Anthropic and OpenAI.</li>
+<li><strong>Priority-Aware Sub-tasks:</strong> Sub-tasks now include AI-assigned priorities (1-10) for optimized swarm execution.</li>
+<li><strong>Resilient LLM Service:</strong> Upgraded <code>LLMService</code> with multi-provider fallback, autonomous retries, and strict timeout handling.</li>
+<li><strong>Refined Medusa Persona:</strong> Injected a superior, witty &quot;Medusa&quot; personality into all task descriptions and prompts.</li>
+<li><strong>Intelligent Dependency Linking:</strong> Enhanced the <code>DecompositionEngine</code> to accurately link sub-tasks based on LLM-defined dependency indices.</li>
+<li><strong>Improved Fallback Rules:</strong> Updated hardcoded decomposition rules with the new persona and priority metadata.</li>
+</ul>
+<h2>[0.7.4-beta] - 2026-04-16</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Chunk 21: HISTORICAL ANALYTICS</strong> completed.</li>
+<li><strong>Performance Snapshots:</strong> Implemented periodic snapshotting (every 60s) of local and global (mesh-wide) performance metrics.</li>
+<li><strong>Time-Series Database:</strong> Added <code>performance_snapshots</code> table via Alembic to store historical success rates, latency, and load.</li>
+<li><strong>Historical API:</strong> New <code>/a2a/performance/history</code> endpoint with support for node-specific or mesh-wide data retrieval.</li>
+<li><strong>Chart.js Integration:</strong> Integrated Chart.js into the Switchboard dashboard for professional time-series visualization.</li>
+<li><strong>Mesh Performance Graphs:</strong> Added real-time updating charts for Swarm Success Rate (%) and Mesh Average Latency (s) over the last 50 minutes.</li>
+<li><strong>Background Monitoring:</strong> Dedicated <code>Performance-Monitor</code> supervised task for persistent metrics collection.</li>
+</ul>
+<h2>[0.7.3-beta] - 2026-04-16</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Chunk 20: DYNAMIC LOAD BALANCING</strong> completed.</li>
+<li><strong>Load-Aware Bidding:</strong> Nodes now factor in current &quot;active load&quot; (running + pending tasks) when evaluating tasks. Confidence is penalized and bid value increased as load grows to prevent over-commitment.</li>
+<li><strong>Dynamic Strategic Yield:</strong> Refined yield logic to prioritize peers with lower current load, ensuring even work distribution across the mesh.</li>
+<li><strong>Swamped Decomposition:</strong> Nodes automatically trigger task decomposition more aggressively when swamped (load &gt; 3) to facilitate sub-task delegation and parallel processing.</li>
+<li><strong>Enhanced Gossip Protocol:</strong> Strategy sharing now includes real-time load metrics, enabling swarm-wide load balancing awareness.</li>
+<li><strong>Performance Monitor Enhancement:</strong> Added high-performance load tracking to calculate active task counts across running and pending states.</li>
+<li><strong>Bug Fix:</strong> Resolved missing <code>time</code> import in A2A node execution engine.</li>
+</ul>
+<h2>[0.7.2-beta] - 2026-04-16</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Chunk 19: GLOBAL STRATEGY DASHBOARD</strong> completed.</li>
+<li><strong>Swarm Intelligence Overview:</strong> New dashboard component visualizing aggregate mesh success rates, average latency, and active strategies.</li>
+<li><strong>Integrated Peer Analytics:</strong> Enhanced &quot;Mesh Awareness&quot; with detailed node cards showing success rates (%), avg latency (s), strategy types, and specialized skills.</li>
+<li><strong>Performance Visualization:</strong> Color-coded status indicators for peer reliability and speed.</li>
+<li><strong>Hybrid UI Layout:</strong> Combined granular node-specific data with high-level swarm health summaries for optimal transparency.</li>
+</ul>
+<h2>[0.7.1-beta] - 2026-04-15</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Chunk 18: SWARM PERFORMANCE METRICS</strong> completed.</li>
+<li><strong>Autonomous Performance Tracking:</strong> Nodes now track local execution success rates and latency per task type via <code>PerformanceMonitor</code>.</li>
+<li><strong>Performance-Aware Gossip:</strong> Shared performance metrics integrated into ping/pong and sync protocols.</li>
+<li><strong>Refined Strategic Yield:</strong> Enhanced <code>evaluate_with_swarm_intelligence</code> to factor in peer performance track records, applying bonuses for high success/low latency and penalties for poor reliability.</li>
+<li><strong>Database Evolution:</strong> Added <code>performance</code> JSON field to <code>PeerEntry</code> with associated Alembic migrations.</li>
+</ul>
+<h2>[0.7.0-beta] - 2026-04-12</h2>
+<h3>Changed</h3>
+<ul>
+<li><strong>OFFICIAL PUBLIC BETA LAUNCH</strong> 🚀</li>
+<li>Transitioned repository to Public Beta status.</li>
+<li>Added comprehensive <code>CONTRIBUTING.md</code> and <code>SECURITY.md</code>.</li>
+<li>Updated documentation for public community involvement.</li>
+<li>Refined <code>README.md</code> with public beta roadmap and status.</li>
+</ul>
+<h2>[0.6.9-beta] - 2026-04-04</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Chunk 17: COLLECTIVE STRATEGY SHARING</strong> completed.</li>
+<li><strong>Dynamic Strategy Sharing:</strong> Nodes now share their internal heuristics, bidding thresholds, and skills via <code>/a2a/gossip/strategy</code>.</li>
+<li><strong>Strategic Yield:</strong> Implemented swarm-aware task evaluation where nodes intelligently yield tasks to better-qualified peers.</li>
+<li><strong>Enhanced Peer Tracking:</strong> Updated <code>PeerEntry</code> to store and synchronize strategies across the gossip mesh.</li>
+<li><strong>Automatic Strategy Sync:</strong> Integrated strategy sharing into ping/pong and ledger synchronization flows.</li>
+</ul>
+<h2>[0.6.8-beta] - 2026-03-31</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Chunk 16: DISTRIBUTED GOSSIP CONSENSUS</strong> completed.</li>
+<li><strong>Multi-Node Result Reconciliation:</strong> Implemented majority voting for task results to ensure swarm-wide agreement.</li>
+<li><strong>Redundant Execution Support:</strong> Added <code>requires_consensus</code> and <code>min_votes</code> fields to tasks, allowing multiple nodes to verify results.</li>
+<li><strong>Consensus Status Tracking:</strong> New states (<code>none</code>, <code>pending</code>, <code>achieved</code>, <code>conflict</code>) for transparent verification progress.</li>
+<li><strong>Yield Logic:</strong> Nodes now intelligently abort non-consensus tasks if a superior claim is detected during execution.</li>
+<li><strong>Atomic Vote Merging:</strong> Enhanced gossip protocol to handle concurrent result collection and deterministic winner selection.</li>
+</ul>
+<h2>[0.6.7-beta] - 2026-03-31</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Chunk 15: ADVANCED LLM DECOMPOSITION</strong> completed.</li>
+<li><strong>Intelligent Task Splitting:</strong> Replaced mock decomposition with actual LLM calls (Anthropic Claude/OpenAI GPT).</li>
+<li><strong>Multi-Provider Fallback:</strong> Implemented <code>LLMService</code> in Python with automatic fallback between providers if one fails.</li>
+<li><strong>Snarky Personality Integration:</strong> Specialized prompts ensure Medusa's &quot;savage&quot; personality is maintained in generated subtasks.</li>
+<li><strong>Dependency Resolution:</strong> Subtasks now support complex dependency mapping derived directly from LLM reasoning.</li>
+<li><strong>Robust Fallback:</strong> Maintained hardcoded rules as a safety net for offline or unconfigured environments.</li>
+</ul>
+<h2>[0.6.6-beta] - 2026-03-31</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Chunk 12: COLLECTIVE INTELLIGENCE (The Swarm)</strong> completed.</li>
+<li><strong>Autonomous Swarm Intelligence:</strong> Nodes now autonomously claim and execute tasks based on specialized skills using <code>BiddingHeuristics</code>.</li>
+<li><strong>Work Stealing &amp; Consensus:</strong> Implemented deterministic conflict resolution for multi-node task claims in <code>gossip.py</code>.</li>
+<li><strong>Multi-Node Verification:</strong> Created <code>scripts/swarm_tester.py</code> for automated mesh testing across multiple A2A nodes.</li>
+<li><strong>Janitor System:</strong> Automated hygiene for stale locks, temp files, and database &quot;nuking&quot; via Medusa CLI.</li>
+<li><strong>Learnings System:</strong> Persistent, cross-session project knowledge base integrated into A2A and Prawduct layers.</li>
+<li><strong>DB Stability:</strong> Fixed simultaneous database migrations for multi-node environments.</li>
+</ul>
+<h2>[0.6.5-beta] - 2026-03-31</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Chunk 11: GOVERNANCE BRIDGE</strong> completed.</li>
+<li><strong>Prawduct Governance:</strong> Implemented <code>PrawductManager</code> for automated session, chunk, and wrap management.</li>
+<li><strong>Medusa Prawduct CLI:</strong> Added <code>medusa prawduct</code> command group (<code>start</code>, <code>stop</code>, <code>wrap</code>, <code>backlog</code>, <code>learn</code>).</li>
+<li><strong>A2A Task Execution:</strong> Upgraded A2A node with <code>TaskExecutor</code> supporting real shell commands and MCP tool bridging.</li>
+<li><strong>Integrated Persistence:</strong> Switched to <code>js-yaml</code> for managing <code>project-state.yaml</code>.</li>
+</ul>
+<h2>[0.6.4-beta] - 2026-03-30</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Dynamic Capability Discovery:</strong> Nodes now advertise specialized &quot;skills&quot; (e.g., <code>skill:python_expert</code>) in their agent cards via <code>MEDUSA_SKILLS</code> configuration.</li>
+<li><strong>Collective Intelligence Heuristics:</strong> Implemented <code>BiddingHeuristics</code> module for skill-based task evaluation and confidence scoring.</li>
+<li><strong>Mesh Awareness Dashboard:</strong> Added &quot;Mesh Awareness&quot; panel to Switchboard for viewing discovered peers and their skills.</li>
+<li><strong>Enhanced Auction Visualizer:</strong> Improved auction display with auto-polling and bidder skills/confidence visualization.</li>
+<li><strong>Medusa-A2A Mesh Bridge:</strong> Added <code>/mesh/peers</code> endpoint to <code>medusa-server.js</code> for dashboard peer discovery.</li>
+</ul>
+<h2>[0.6.3-beta] - 2026-03-27</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Dynamic Capability Advertising:</strong> A2A node now dynamically serves <code>agent-card.json</code> with capabilities derived from local MCP tools.</li>
+<li><strong>Dashboard Auction View:</strong> Implemented &quot;The Domain&quot; dashboard interface for viewing active task auctions, placing manual bids, and resolving auctions.</li>
+<li><strong>Medusa-A2A Bridge Expansion:</strong> Added server-side bridging for auction discovery, bidding, and resolution between Node.js Medusa and Python A2A nodes.</li>
+<li><strong>Bug Fix:</strong> Fixed missing <code>readRequestBody</code> helper in <code>medusa-server.js</code> that caused POST request failures.</li>
+</ul>
+<h2>[0.6.2-beta] - 2026-03-27</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Task Execution Engine:</strong> Implemented background execution service for processing pending A2A tasks.</li>
+<li><strong>Task Delegation:</strong> Added <code>/tasks/delegate</code> endpoint for cross-node hand-off.</li>
+<li><strong>Persistence:</strong> Upgraded SQLite ledger schema with task assignment, results, and execution metadata.</li>
+<li><strong>Gossip Stability:</strong> Switched to asynchronous <code>httpx</code> and implemented &quot;muted&quot; error reporting to prevent log spam.</li>
+<li><strong>HTTPS Discovery:</strong> Migrated TangleClaw PortHub communication to HTTPS with self-signed certificate support.</li>
+</ul>
+<h2>[0.6.1-beta] - 2026-03-26</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>A2A Node Foundation:</strong> Initialized Python/FastAPI environment in <code>src/a2a_node</code>.</li>
+<li><strong>Discovery Endpoint:</strong> Implemented <code>/.well-known/agent-card.json</code> serving agent capabilities and A2A metadata.</li>
+<li><strong>JSON-RPC Endpoints:</strong> Added <code>/a2a/tasks</code> and <code>/a2a/messages</code> for P2P coordination.</li>
+<li><strong>Port Management:</strong> Integrated with TangleClaw PortHub for dynamic port registration (defaulting to 3200).</li>
+<li><strong>Project Structure:</strong> Established modular FastAPI architecture with dedicated core, models, and API layers.</li>
+</ul>
+    </div>
+    <footer class="doc-footer">
+      Document: <code>CHANGELOG.md</code> · <em>TangleClaw'd into existence — Built by TangleClaw (Project: Medusa-PM #2)</em> · Auto-synchronized on file save
+    </footer>
+  </main>
+</body>
+</html>

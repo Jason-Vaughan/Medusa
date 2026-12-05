@@ -50,7 +50,8 @@ const HUB_CAPABILITIES = [
   'iso8601-heartbeat-v1',
   'version-manifest-v1',
   'experimental-codecs-v1',
-  'experimental-codec-envelope-v1'
+  'experimental-codec-envelope-v1',
+  'signal-gate-v1'
 ];
 
 const { CodecRegistry, validateCanonicalMessage, SharedGraphStore } = require('./experiments/codecs/CodecRegistry');
@@ -58,13 +59,15 @@ const { TupleTableCodec } = require('./experiments/codecs/TupleTableCodec');
 const { DictionaryInternCodec, SharedSymbolTable } = require('./experiments/codecs/DictionaryInternCodec');
 const { JsonPatchDeltaCodec, FlatStateRegister } = require('./experiments/codecs/JsonPatchDeltaCodec');
 const { BlackboardRefCodec, BlackboardStore } = require('./experiments/codecs/BlackboardRefCodec');
+const { SignalGateRouter } = require('./experiments/codecs/SignalGateRouter');
+const { HubGraphCompiler } = require('./experiments/codecs/HubGraphCompiler');
 
 /**
- * Builds a `CodecRegistry` pre-loaded with all 9 experimental communication codecs — the 5
- * registered by `CodecRegistry`'s own default constructor, plus `TupleTableCodec`,
- * `DictionaryInternCodec`, `JsonPatchDeltaCodec`, and `BlackboardRefCodec` — without modifying
- * `CodecRegistry.js` itself, so the opt-in Hub codec envelope (Issue #76) can offer every
- * benchmarked codec immediately.
+ * Builds a `CodecRegistry` pre-loaded with all 10 experimental communication codecs — the 6
+ * registered by `CodecRegistry`'s own default constructor (including `PositionalCompactCodec`),
+ * plus `TupleTableCodec`, `DictionaryInternCodec`, `JsonPatchDeltaCodec`, and `BlackboardRefCodec`
+ * — without modifying `CodecRegistry.js` itself, so the opt-in Hub codec envelope (Issue #76)
+ * can offer every benchmarked codec immediately.
  * @returns {CodecRegistry}
  */
 function createHubCodecRegistry() {
@@ -153,6 +156,12 @@ class MedusaServer {
 
     // Opt-in experimental codec negotiation (Issue #76)
     this.codecRegistry = createHubCodecRegistry();
+
+    // 5-Profile Rosetta Signal Gate (Issue #85): consulted only when a caller opts in via
+    // `profile` or `codec: "auto"` on POST /messages/direct.
+    this.signalGateRouter = new SignalGateRouter();
+    this.hubGraphCompilers = new Map(); // recipient (data.to, raw) -> HubGraphCompiler
+    this.signalGateTurnCounts = new Map(); // recipient (data.to, raw) -> turns seen by the gate
   }
 
   /**
@@ -892,6 +901,7 @@ class MedusaServer {
     const canonicalMessageMatches =
       JSON.stringify(data.canonicalMessage !== undefined ? data.canonicalMessage : null) ===
       JSON.stringify(record.canonicalMessage !== undefined ? record.canonicalMessage : null);
+    const profileMatches = (data.profile || null) === (record.profile || null);
 
     return Boolean(
       recipientMatches &&
@@ -899,8 +909,85 @@ class MedusaServer {
       messageMatches &&
       codecMatches &&
       codecEnvelopeMatches &&
-      canonicalMessageMatches
+      canonicalMessageMatches &&
+      profileMatches
     );
+  }
+
+  /**
+   * Resolves `data.profile` / `codec: "auto"` on `POST /messages/direct` via the 5-Profile
+   * Rosetta Signal Gate (Issue #85). A request naming neither is untouched — `{ active: false }`
+   * — leaving the Hub's pre-existing codec/plain-text paths as the default.
+   *
+   * `audit-slice` is resolved all the way to a ready-to-send envelope here, built from this
+   * recipient's own `HubGraphCompiler` (ingesting `data.canonicalMessage` first, when present);
+   * every other profile only resolves to a `codecId`, left for the existing codec-negotiation
+   * pipeline below to encode and validate exactly as it already does for an explicit `codec`.
+   *
+   * @param {object} data - Parsed `POST /messages/direct` request body.
+   * @returns {{ active: boolean, profileResult?: object, codecId?: string, envelope?: object }}
+   */
+  resolveSignalGateCodec(data) {
+    const wantsSignalGate = data.profile !== undefined || data.codec === 'auto';
+    if (!wantsSignalGate) {
+      return { active: false };
+    }
+
+    const recipientKey = data.to;
+    const turnCount = this.signalGateTurnCounts.get(recipientKey) || 0;
+    this.signalGateTurnCounts.set(recipientKey, turnCount + 1);
+
+    let receiverPositionalOptIn = false;
+    try {
+      const targetId = this.resolveWorkspaceId(data.to);
+      const targetWorkspace = targetId ? this.workspaceRegistry.get(targetId) : null;
+      receiverPositionalOptIn = Boolean(targetWorkspace && targetWorkspace.positionalOptIn);
+    } catch (_err) {
+      receiverPositionalOptIn = false;
+    }
+
+    const profileResult = this.signalGateRouter.resolve({
+      profile: data.profile,
+      turnCount,
+      sharedStoreActive: turnCount > 0,
+      positionalOptIn: Boolean(data.positionalOptIn) && receiverPositionalOptIn,
+      receiverSupportsCodecs: data.receiverSupportsCodecs !== false
+    });
+
+    if (profileResult.codecId !== 'hub-compiled-graph') {
+      return { active: true, profileResult, codecId: profileResult.codecId };
+    }
+
+    if (!this.hubGraphCompilers.has(recipientKey)) {
+      this.hubGraphCompilers.set(recipientKey, new HubGraphCompiler());
+    }
+    const compiler = this.hubGraphCompilers.get(recipientKey);
+    if (data.canonicalMessage) {
+      compiler.ingest(data.canonicalMessage, { recipient: recipientKey });
+    }
+
+    const slice = compiler.compileConflictSlice(data.auditTarget || {});
+    const envelopeFields = {
+      from: data.from,
+      to: data.to,
+      pr: data.canonicalMessage && data.canonicalMessage.pr,
+      headRefOid: data.canonicalMessage && data.canonicalMessage.headRefOid
+    };
+    const wireText = compiler.renderWireAlert(slice, envelopeFields);
+    const canonicalAlert = compiler.toCanonicalMessage(slice, envelopeFields);
+
+    return {
+      active: true,
+      profileResult,
+      envelope: {
+        codec: 'hub-compiled-graph',
+        schemaVersion: '1.0.0',
+        payload: wireText,
+        wireText,
+        humanAuditText: canonicalAlert.summary,
+        metadata: { profile: profileResult.profile, hops: slice.hops }
+      }
+    };
   }
 
   /**
@@ -1299,6 +1386,7 @@ class MedusaServer {
             startedAt: this.serverMetadata.startedAt,
             capabilities: HUB_CAPABILITIES,
             supportedCodecs: this.codecRegistry.listCapabilities().map((cap) => cap.id),
+            signalGateProfiles: this.signalGateRouter.listProfiles(),
             workspaces: Array.isArray(peers.data) ? peers.data.length : 0,
             messages: Array.isArray(messages.data) ? messages.data.length : 0,
             uptime: process.uptime(),
@@ -1321,7 +1409,8 @@ class MedusaServer {
           gitSha: MEDUSA_GIT_SHA,
           startedAt: this.serverMetadata.startedAt,
           capabilities: HUB_CAPABILITIES,
-          supportedCodecs: this.codecRegistry.listCapabilities().map((cap) => cap.id)
+          supportedCodecs: this.codecRegistry.listCapabilities().map((cap) => cap.id),
+          signalGateProfiles: this.signalGateRouter.listProfiles()
         }));
         return;
       }
@@ -1482,7 +1571,10 @@ class MedusaServer {
             path: workspacePath,
             type: type || 'medusa',
             registeredAt: now,
-            lastSeen: now
+            lastSeen: now,
+            // Signal Gate (Issue #85) `positional-compact` opt-in: this workspace agrees to
+            // receive `positional-compact-v1`-encoded messages when the sender also opts in.
+            positionalOptIn: Boolean(data.positionalOptIn)
           };
           
           this.workspaceRegistry.set(workspaceId, workspace);
@@ -1620,6 +1712,26 @@ class MedusaServer {
             return;
           }
 
+          // 5-Profile Rosetta Signal Gate (Issue #85): a caller opts in with `profile` or
+          // `codec: "auto"`; anything else leaves `data` untouched and falls through to the
+          // pre-existing codec/plain-text paths below unchanged. `audit-slice` is special: its
+          // envelope is built directly from this recipient's own `HubGraphCompiler` by the Hub
+          // itself, so it is trusted and skips the caller-input `codecEnvelope` validation that
+          // every other profile (which only ever picks a `codec` id for the existing pipeline
+          // below to encode and validate exactly as it already does) still goes through.
+          const signalGateResolution = this.resolveSignalGateCodec(data);
+          if (signalGateResolution.active) {
+            data.profile = signalGateResolution.profileResult.profile;
+          }
+
+          if (signalGateResolution.active && signalGateResolution.envelope) {
+            data.codec = signalGateResolution.envelope.codec;
+            data.codecEnvelope = signalGateResolution.envelope;
+          } else {
+          if (signalGateResolution.active && signalGateResolution.codecId) {
+            data.codec = signalGateResolution.codecId;
+          }
+
           // Opt-in experimental codec negotiation (Issue #76): accept either a caller-supplied
           // codecEnvelope, or a { codec, canonicalMessage } pair the Hub encodes on the caller's
           // behalf. Resolved BEFORE any idempotency replay check so replay matching compares the
@@ -1711,6 +1823,7 @@ class MedusaServer {
 
             data.codecEnvelope = encResult.envelope;
             data.codec = encResult.envelope.codec;
+          }
           }
 
           if (data.codecEnvelope && (typeof data.message !== 'string' || data.message.length === 0)) {
@@ -1808,6 +1921,9 @@ class MedusaServer {
             msgPayload.codec = data.codecEnvelope.codec;
             msgPayload.codecEnvelope = data.codecEnvelope;
           }
+          if (data.profile) {
+            msgPayload.profile = data.profile;
+          }
           if (idempotencyKey) {
             msgPayload.idempotencyKey = idempotencyKey;
           }
@@ -1832,6 +1948,7 @@ class MedusaServer {
               codec: data.codecEnvelope ? data.codecEnvelope.codec : null,
               codecEnvelope: data.codecEnvelope || null,
               canonicalMessage: data.canonicalMessage !== undefined ? data.canonicalMessage : null,
+              profile: data.profile || null,
               status: isOnline ? 'received' : 'queued',
               delivered: false,
               acked: false,

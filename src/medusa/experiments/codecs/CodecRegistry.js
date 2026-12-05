@@ -3,9 +3,10 @@
 /**
  * Pluggable Codec Registry & Fail-Safe Negotiation Layer for Medusa Communication Experiments.
  *
- * Registers Approaches A–I (`nl-baseline-v1`, `compact-json-v1`, `graph-v1`, `graph-delta-v1`,
- * `typed-cmd-v1`, `tuple-table-v1`, `dict-intern-v1`, `json-patch-v1`, `blackboard-ref-v1`)
- * and enforces safe fallback when an unknown codec or unsupported schema version is encountered.
+ * Registers Approaches A–J (`nl-baseline-v1`, `compact-json-v1`, `graph-v1`, `graph-delta-v1`,
+ * `typed-cmd-v1`, `tuple-table-v1`, `dict-intern-v1`, `json-patch-v1`, `blackboard-ref-v1`,
+ * `positional-compact-v1`) and enforces safe fallback when an unknown codec or unsupported
+ * schema version is encountered.
  */
 
 const { BaseCodec, VALID_KINDS, VALID_VERDICTS, formatHumanAuditText, validateCanonicalMessage } = require('./BaseCodec');
@@ -25,11 +26,12 @@ const {
   artifactPointer,
   isArtifactPointer
 } = require('./BlackboardRefCodec');
+const { PositionalCompactCodec, renderHumanAuditText } = require('./PositionalCompactCodec');
 const { estimateTokens, estimateInferenceCost } = require('./TokenEstimator');
 
 class CodecRegistry {
   /**
-   * Initializes a CodecRegistry with all 9 runtime experimental codecs registered by default.
+   * Initializes a CodecRegistry with all 10 runtime experimental codecs registered by default.
    *
    * @param {object} [options={}] - Registry configuration options.
    */
@@ -45,6 +47,7 @@ class CodecRegistry {
       this.register(new DictionaryInternCodec());
       this.register(new JsonPatchDeltaCodec());
       this.register(new BlackboardRefCodec());
+      this.register(new PositionalCompactCodec());
     }
   }
 
@@ -176,6 +179,8 @@ module.exports = {
   FlatStateRegister,
   BlackboardRefCodec,
   BlackboardStore,
+  PositionalCompactCodec,
+  renderHumanAuditText,
   VALID_KINDS,
   VALID_VERDICTS,
   formatHumanAuditText,

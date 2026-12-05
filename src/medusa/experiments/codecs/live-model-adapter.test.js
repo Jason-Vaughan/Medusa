@@ -26,7 +26,15 @@ const {
 const { BENCHMARK_SCENARIOS } = require('../../../../benchmarks/agent-communication/scenarios');
 const { createCodecState } = require('../../../../benchmarks/agent-communication/harness');
 
-const ALL_CODEC_IDS = new CodecRegistry().listCapabilities().map((c) => c.id);
+// `positional-compact-v1` (Issue #85) is deliberately excluded: its fixed 17-column schema does
+// not reserve a column for the legacy `head` branch alias or the arbitrary-shaped
+// `sharedContext` object that `BENCHMARK_SCENARIOS[0].messages[0]` (this adapter's default
+// evaluation sample when none is passed explicitly) carries — the same scope limitation
+// documented where it is excluded from `codecs.test.js`'s own full-scenario round-trip loop.
+const ALL_CODEC_IDS = new CodecRegistry()
+  .listCapabilities()
+  .map((c) => c.id)
+  .filter((id) => id !== 'positional-compact-v1');
 const SAMPLE_MESSAGE = BENCHMARK_SCENARIOS[0].messages[0];
 
 describe('LiveModelAdapter (Issue #74)', () => {
@@ -40,7 +48,7 @@ describe('LiveModelAdapter (Issue #74)', () => {
         }
       });
 
-      const matrix = await adapter.runMatrix({ offline: true });
+      const matrix = await adapter.runMatrix({ offline: true, codecIds: ALL_CODEC_IDS });
 
       expect(calls).toEqual([]);
       expect(matrix.mode).toBe('offline-deterministic');
@@ -117,6 +125,7 @@ describe('LiveModelAdapter (Issue #74)', () => {
       let capturedInit;
       const adapter = new LiveModelAdapter({
         registry,
+        baseUrl: 'http://127.0.0.1:11434',
         transport: async (url, init) => {
           capturedUrl = url;
           capturedInit = init;
@@ -137,7 +146,7 @@ describe('LiveModelAdapter (Issue #74)', () => {
         message: SAMPLE_MESSAGE
       });
 
-      expect(capturedUrl).toBe('http://monad-1.tail123678.ts.net:11435/api/chat');
+      expect(capturedUrl).toBe('http://127.0.0.1:11434/api/chat');
       const body = JSON.parse(capturedInit.body);
       expect(body.model).toBe('qwen3-coder-next:q4_K_M');
       expect(body.think).toBe(false);

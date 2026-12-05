@@ -24,7 +24,8 @@ const VALID_KINDS = new Set([
   'dependency.notify',
   'state.update',
   'chunk.receipt',
-  'error.report'
+  'error.report',
+  'audit.conflict'
 ]);
 
 const VALID_VERDICTS = new Set(['PASS', 'ACCEPT', 'HOLD', 'REJECT', 'APPROVED', 'DEFERRED']);
@@ -128,6 +129,18 @@ function validateCanonicalMessage(msg, context = {}) {
     }
     if (msg.verdict === 'HOLD' && (!Array.isArray(msg.findings) || msg.findings.length === 0) && !msg.summary) {
       structuralErrors.push('HOLD verdict requires at least one finding or summary reason');
+    }
+  }
+
+  // `audit.conflict` (the Hub-compiled graph projection's own kind) carries a conflict chain
+  // in `findings` rather than a verdict, so it is validated on its own terms — and a *clean*
+  // slice (nothing transitively connected yet) is a legitimate, non-empty-findings-free result,
+  // not a structural error. `context.auditSlice === true` opts any kind into this same looser,
+  // audit-slice-shaped rule — useful when a caller renders an audit slice through a different
+  // kind for a specific wire profile.
+  if (msg.kind === 'audit.conflict' || (context && context.auditSlice === true)) {
+    if (msg.findings !== undefined && !Array.isArray(msg.findings)) {
+      structuralErrors.push('audit.conflict "findings" must be an array when present');
     }
   }
 

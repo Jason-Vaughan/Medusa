@@ -97,7 +97,7 @@ If using `MedusaClient.js`, callers can pass `{ idempotencyKey }` to `sendMessag
 
 ## Opt-in Experimental Codec Negotiation
 
-`POST /messages/direct` can carry an **opt-in** encoded payload instead of (or alongside) a plain-text `message`, using any of the 9 experimental communication codecs benchmarked under `Medusa#71` (`nl-baseline-v1`, `compact-json-v1`, `graph-v1`, `graph-delta-v1`, `typed-cmd-v1`, `tuple-table-v1`, `dict-intern-v1`, `json-patch-v1`, `blackboard-ref-v1`). Default production behavior (a plain `message` string, no `codec`/`codecEnvelope`/`canonicalMessage`) is unchanged.
+`POST /messages/direct` can carry an **opt-in** encoded payload instead of (or alongside) a plain-text `message`, using any of the 10 experimental communication codecs benchmarked under `Medusa#71`/`Medusa#85` (`nl-baseline-v1`, `compact-json-v1`, `graph-v1`, `graph-delta-v1`, `typed-cmd-v1`, `tuple-table-v1`, `dict-intern-v1`, `json-patch-v1`, `blackboard-ref-v1`, `positional-compact-v1`). Default production behavior (a plain `message` string, no `codec`/`codecEnvelope`/`canonicalMessage`) is unchanged.
 
 Two ways to send an encoded payload:
 
@@ -134,6 +134,36 @@ Two ways to send an encoded payload:
 - **Idempotency parity (`Medusa#67`)**: replaying the same `idempotencyKey` with the identical recipient, `message`, `codec`, `codecEnvelope`, and `canonicalMessage` returns the original receipt (`200`, `replayed: true`); any difference in the codec payload is a `409 Conflict` `IDEMPOTENCY_KEY_CONFLICT`, exactly like a differing plain `message`.
 - **Capability discovery**: `GET /version`, `GET /health`, and the WS `registered` ack all carry `supportedCodecs` (the list of registered codec ids) and `"experimental-codec-envelope-v1"` in `capabilities`.
 
+## 5-Profile Rosetta Signal Gate (`Medusa#85`)
+
+A caller opts into automatic codec selection by passing `profile` or `codec: "auto"` on `POST /messages/direct` alongside `canonicalMessage` (never `codecEnvelope` — the Gate picks and encodes the codec itself). Naming neither is untouched by the Gate; the existing codec/plain-text paths above remain the default.
+
+```json
+{
+  "from": "sender-workspace",
+  "to": "your-workspace-name",
+  "codec": "auto",
+  "canonicalMessage": { "kind": "task.ack", "from": "sender-workspace", "to": "your-workspace-name", "status": "working" }
+}
+```
+
+The Gate resolves to exactly one of 5 named profiles, evaluated top-to-bottom, first match wins:
+
+| Profile | Codec | When selected |
+|---|---|---|
+| `audit-slice` | `hub-compiled-graph` | `profile: "audit-slice"` — the Hub builds the envelope itself from this recipient's own deterministic event graph (see below); it never encodes a caller-supplied `canonicalMessage` directly. |
+| `positional-compact` | `positional-compact-v1` | `profile: "positional-compact"`, or both the sender (`positionalOptIn: true` on the request) and the receiver (registered with `positionalOptIn: true`) have opted in. |
+| `reasoning-safe` | `compact-json-v1` | `profile: "reasoning-safe"` — also returns an `advisory: { format: "json", think: false }` hint for the sending agent's own next model call. |
+| `sprint-blackboard` | `blackboard-ref-v1` | `profile: "sprint-blackboard"`, or the conversation has reached its 3rd+ turn with the Gate's shared state already active for this recipient. |
+| `stateless-cli` | `typed-cmd-v1` | The default: `profile` omitted (with `codec: "auto"`) or explicitly `"stateless-cli"`. |
+
+An unrecognized `profile` name, or a receiver the caller marks with `receiverSupportsCodecs: false`, falls safely back to `nl-baseline-v1` rather than guessing.
+
+- **`positionalOptIn` registration**: `POST /workspaces/register` accepts an optional `positionalOptIn: true` to advertise support for `positional-compact-v1`; `GET /version` / `GET /health` carry `signalGateProfiles` (the 5 profile names above) alongside `supportedCodecs`.
+- **`audit-slice` / `hub-compiled-graph`**: a deterministic, zero-LLM-token Hub-side event graph (`HubGraphCompiler`) indexes each ingested `canonicalMessage.changes` entry (`{ type: "file"|"api"|"test"|"dependency", file/api/test/dependency: "<key>", note: "<sender's own one-line note>" }`) by the resource it touches, and projects the longest chain of messages that touched the same resource as a single compact line — `!v1 hub.graph_alert pr=<pr> head=<sha> hops=<n> chain=["<id>:<note>", ...] action="verify_and_rule"` — instead of forwarding the full conversation log. The compiler itself passes no judgment; `action: "verify_and_rule"` hands that to the receiving agent's own `decision.verdict`. One `HubGraphCompiler` instance is bound to exactly one recipient, the same `CROSS_RECIPIENT_CONTEXT_REUSE` isolation every other stateful codec store gets.
+- **Idempotency parity**: replaying the same `idempotencyKey` also compares `profile`, exactly like `codec`/`codecEnvelope`/`canonicalMessage` above.
+- **Capability discovery**: `"signal-gate-v1"` is advertised in `capabilities` alongside `"experimental-codec-envelope-v1"`.
+
 ## Heartbeats
 
 To keep the connection alive and advertise autonomous mode status, clients should periodically send a `listener_heartbeat`:
@@ -157,7 +187,9 @@ The server responds with `200 OK`:
   "version": "1.0.0-rc2",
   "gitSha": "9cc5b5e18a57f45525f6a68bdd3859ca4c0b61ac",
   "startedAt": "2026-07-11T12:00:00.000Z",
-  "capabilities": ["durable-send-idempotency-v1", "iso8601-heartbeat-v1", "version-manifest-v1", "experimental-codecs-v1"]
+  "capabilities": ["durable-send-idempotency-v1", "iso8601-heartbeat-v1", "version-manifest-v1", "experimental-codecs-v1", "experimental-codec-envelope-v1", "signal-gate-v1"],
+  "supportedCodecs": ["nl-baseline-v1", "compact-json-v1", "graph-v1", "graph-delta-v1", "typed-cmd-v1", "tuple-table-v1", "dict-intern-v1", "json-patch-v1", "blackboard-ref-v1", "positional-compact-v1"],
+  "signalGateProfiles": ["audit-slice", "reasoning-safe", "sprint-blackboard", "positional-compact", "stateless-cli"]
 }
 ```
 

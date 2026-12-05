@@ -2691,15 +2691,15 @@ describe('MedusaServer', () => {
       await server.stop();
     });
 
-    test('createHubCodecRegistry() / this.codecRegistry exposes all 9 experimental codecs', () => {
+    test('createHubCodecRegistry() / this.codecRegistry exposes all 10 experimental codecs', () => {
       const ids = server.codecRegistry.listCapabilities().map((c) => c.id);
       expect(ids).toEqual(
         expect.arrayContaining([
           'nl-baseline-v1', 'compact-json-v1', 'graph-v1', 'graph-delta-v1', 'typed-cmd-v1',
-          'tuple-table-v1', 'dict-intern-v1', 'json-patch-v1', 'blackboard-ref-v1'
+          'tuple-table-v1', 'dict-intern-v1', 'json-patch-v1', 'blackboard-ref-v1', 'positional-compact-v1'
         ])
       );
-      expect(ids).toHaveLength(9);
+      expect(ids).toHaveLength(10);
     });
 
     test('GET /version, GET /health, and the WS "registered" ack all expose supportedCodecs and experimental-codec-envelope-v1', async () => {
@@ -3365,6 +3365,193 @@ describe('MedusaServer', () => {
       expect(queued[0].message).toBe('Plain legacy message, no codec involved');
       expect(queued[0].codec).toBeUndefined();
       expect(queued[0].codecEnvelope).toBeUndefined();
+    });
+
+    describe('5-Profile Rosetta Signal Gate (Issue #85)', () => {
+      test('GET /version and GET /health expose signalGateProfiles', async () => {
+        const versionRes = await doGet('/version');
+        expect(versionRes.data.signalGateProfiles).toEqual([
+          'audit-slice', 'reasoning-safe', 'sprint-blackboard', 'positional-compact', 'stateless-cli'
+        ]);
+        expect(versionRes.data.capabilities).toContain('signal-gate-v1');
+
+        jest.spyOn(server, 'callA2A').mockResolvedValue({ ok: true, data: [] });
+        const healthRes = await doGet('/health');
+        expect(healthRes.data.signalGateProfiles).toEqual(versionRes.data.signalGateProfiles);
+      });
+
+      test('a request naming neither profile nor codec:"auto" is untouched -- the legacy plain-message path', async () => {
+        const res = await doRequest('POST', '/messages/direct', {
+          from: 'sender-ws',
+          to: 'codec-target',
+          message: 'No signal gate opt-in here'
+        });
+        expect(res.status).toBe(200);
+        const queued = server.offlineQueues.get('codec-target');
+        expect(queued[0].profile).toBeUndefined();
+      });
+
+      test('codec:"auto" with no profile resolves to stateless-cli / typed-cmd-v1', async () => {
+        const res = await doRequest('POST', '/messages/direct', {
+          from: 'sender-ws',
+          to: 'codec-target',
+          codec: 'auto',
+          canonicalMessage: { kind: 'task.ack', from: 'sender-ws', to: 'codec-target', status: 'working' }
+        });
+        expect(res.status).toBe(200);
+        const queued = server.offlineQueues.get('codec-target');
+        const delivered = queued[queued.length - 1];
+        expect(delivered.profile).toBe('stateless-cli');
+        expect(delivered.codec).toBe('typed-cmd-v1');
+        expect(delivered.codecEnvelope.wireText).toMatch(/^!v1 task\.ack/);
+      });
+
+      test('profile:"reasoning-safe" resolves to compact-json-v1', async () => {
+        const res = await doRequest('POST', '/messages/direct', {
+          from: 'sender-ws',
+          to: 'codec-target',
+          profile: 'reasoning-safe',
+          canonicalMessage: { kind: 'task.ack', from: 'sender-ws', to: 'codec-target', status: 'working' }
+        });
+        expect(res.status).toBe(200);
+        const queued = server.offlineQueues.get('codec-target');
+        const delivered = queued[queued.length - 1];
+        expect(delivered.profile).toBe('reasoning-safe');
+        expect(delivered.codec).toBe('compact-json-v1');
+      });
+
+      test('profile:"positional-compact" opts in explicitly, regardless of registered positionalOptIn', async () => {
+        const res = await doRequest('POST', '/messages/direct', {
+          from: 'sender-ws',
+          to: 'codec-target',
+          profile: 'positional-compact',
+          canonicalMessage: { kind: 'task.ack', from: 'sender-ws', to: 'codec-target', status: 'working' }
+        });
+        expect(res.status).toBe(200);
+        const queued = server.offlineQueues.get('codec-target');
+        const delivered = queued[queued.length - 1];
+        expect(delivered.codec).toBe('positional-compact-v1');
+        expect(delivered.codecEnvelope.wireText.startsWith('!p1|')).toBe(true);
+      });
+
+      test('positional-compact only auto-selects via codec:"auto" when BOTH peers advertise positionalOptIn', async () => {
+        server.workspaceRegistry.set('positional-target', {
+          id: 'positional-target',
+          name: 'PositionalTarget',
+          path: '/projects/positional',
+          type: 'medusa',
+          registeredAt: new Date(),
+          lastSeen: new Date(),
+          positionalOptIn: true
+        });
+
+        const withoutSenderOptIn = await doRequest('POST', '/messages/direct', {
+          from: 'sender-ws',
+          to: 'positional-target',
+          codec: 'auto',
+          canonicalMessage: { kind: 'task.ack', from: 'sender-ws', to: 'positional-target', status: 'working' }
+        });
+        expect(withoutSenderOptIn.status).toBe(200);
+        expect(server.offlineQueues.get('positional-target').pop().codec).toBe('typed-cmd-v1');
+
+        const withBothOptIn = await doRequest('POST', '/messages/direct', {
+          from: 'sender-ws',
+          to: 'positional-target',
+          codec: 'auto',
+          positionalOptIn: true,
+          canonicalMessage: { kind: 'task.ack', from: 'sender-ws', to: 'positional-target', status: 'working' }
+        });
+        expect(withBothOptIn.status).toBe(200);
+        expect(server.offlineQueues.get('positional-target').pop().codec).toBe('positional-compact-v1');
+      });
+
+      test('POST /workspaces/register stores positionalOptIn', async () => {
+        const res = await doRequest('POST', '/workspaces/register', {
+          name: 'PositionalRegTest',
+          path: '/projects/positional-reg',
+          positionalOptIn: true
+        });
+        expect(res.status).toBe(201);
+        expect(res.data.workspace.positionalOptIn).toBe(true);
+        const stored = server.workspaceRegistry.get(res.data.workspace.id);
+        expect(stored.positionalOptIn).toBe(true);
+      });
+
+      test('profile:"audit-slice" builds a hub-compiled-graph envelope from this recipient\'s own HubGraphCompiler', async () => {
+        const first = await doRequest('POST', '/messages/direct', {
+          from: 'Medusa-Lane-A',
+          to: 'codec-target',
+          profile: 'audit-slice',
+          canonicalMessage: {
+            id: 'd03', kind: 'state.update', from: 'Medusa-Lane-A', to: 'codec-target',
+            changes: [{ type: 'api', api: 'verifyHmacV2', note: 'returns an object now' }]
+          }
+        });
+        expect(first.status).toBe(200);
+        const firstDelivered = server.offlineQueues.get('codec-target').pop();
+        expect(firstDelivered.codec).toBe('hub-compiled-graph');
+        expect(firstDelivered.codecEnvelope.wireText).toMatch(/hops=0/);
+
+        const second = await doRequest('POST', '/messages/direct', {
+          from: 'Medusa-Lane-B',
+          to: 'codec-target',
+          profile: 'audit-slice',
+          canonicalMessage: {
+            id: 'd07', kind: 'state.update', from: 'Medusa-Lane-B', to: 'codec-target', pr: 91, headRefOid: 'abc1234',
+            changes: [{ type: 'api', api: 'verifyHmacV2', note: 'guard treats it as boolean' }]
+          }
+        });
+        expect(second.status).toBe(200);
+        const secondDelivered = server.offlineQueues.get('codec-target').pop();
+        expect(secondDelivered.codec).toBe('hub-compiled-graph');
+        expect(secondDelivered.codecEnvelope.wireText).toBe(
+          '!v1 hub.graph_alert pr=91 head=abc1234 hops=2 chain=["d03:returns an object now","d07:guard treats it as boolean"] action="verify_and_rule"'
+        );
+      });
+
+      test('an audit-slice HubGraphCompiler is isolated per recipient (CROSS_RECIPIENT_CONTEXT_REUSE)', async () => {
+        await doRequest('POST', '/messages/direct', {
+          from: 'Medusa-Lane-A',
+          to: 'codec-target',
+          profile: 'audit-slice',
+          canonicalMessage: { id: 'm1', kind: 'state.update', from: 'Medusa-Lane-A', to: 'codec-target' }
+        });
+        expect(server.hubGraphCompilers.get('codec-target')).toBeDefined();
+        expect(server.hubGraphCompilers.has('codec-target-b')).toBe(false);
+      });
+
+      test('idempotency replay compares profile, exactly like codec/codecEnvelope/canonicalMessage', async () => {
+        const canonicalMessage = { kind: 'task.ack', from: 'sender-ws', to: 'codec-target', status: 'working' };
+
+        const first = await doRequest('POST', '/messages/direct', {
+          from: 'sender-ws',
+          to: 'codec-target',
+          profile: 'reasoning-safe',
+          canonicalMessage,
+          idempotencyKey: 'signal-gate-replay-key-1'
+        });
+        expect(first.status).toBe(200);
+
+        const replay = await doRequest('POST', '/messages/direct', {
+          from: 'sender-ws',
+          to: 'codec-target',
+          profile: 'reasoning-safe',
+          canonicalMessage,
+          idempotencyKey: 'signal-gate-replay-key-1'
+        });
+        expect(replay.status).toBe(200);
+        expect(replay.data.replayed).toBe(true);
+
+        const conflict = await doRequest('POST', '/messages/direct', {
+          from: 'sender-ws',
+          to: 'codec-target',
+          profile: 'stateless-cli',
+          canonicalMessage,
+          idempotencyKey: 'signal-gate-replay-key-1'
+        });
+        expect(conflict.status).toBe(409);
+        expect(conflict.data.code).toBe('IDEMPOTENCY_KEY_CONFLICT');
+      });
     });
   });
 });

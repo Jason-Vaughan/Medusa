@@ -4,10 +4,13 @@
  * Automated Test Suite for Medusa Experimental Agent-to-Agent Communication Codecs (`Medusa#71`).
  *
  * Verifies:
- * 1. Pluggable CodecRegistry & BaseCodec contract (`encode`, `decode`, `validate`, `capabilities`)
- * 2. 100% lossless round-trip semantic preservation across all 9 codecs (`nl-baseline-v1`, `compact-json-v1`,
- *    `graph-v1`, `graph-delta-v1`, `typed-cmd-v1`, `tuple-table-v1`, `dict-intern-v1`, `json-patch-v1`,
- *    `blackboard-ref-v1`) and all 10 benchmark scenarios
+ * 1. Pluggable CodecRegistry & BaseCodec contract (`encode`, `decode`, `validate`, `capabilities`),
+ *    including the 10th registered codec, `positional-compact-v1` (`Medusa#85`)
+ * 2. 100% lossless round-trip semantic preservation across the 9 schema-flexible codecs
+ *    (`nl-baseline-v1`, `compact-json-v1`, `graph-v1`, `graph-delta-v1`, `typed-cmd-v1`,
+ *    `tuple-table-v1`, `dict-intern-v1`, `json-patch-v1`, `blackboard-ref-v1`) and all 10
+ *    benchmark scenarios — `positional-compact-v1`'s fixed-column round-trip coverage lives in
+ *    `signal-gate.test.js` instead (see note at its `describe` block below)
  * 3. Context deduplication (`ctxRef` / `@ctx:<digest>`) and incremental graph delta omission
  * 4. Optimistic concurrency conflict detection (`VERSION_CONFLICT`, `BASE_DIGEST_MISMATCH`)
  * 5. Disconnect / missed-delta detection (`MISSING_BASE_VERSION`) and snapshot resync recovery
@@ -45,7 +48,7 @@ describe('Medusa Agent-to-Agent Communication Codecs (Issue #71)', () => {
   });
 
   describe('1. CodecRegistry & Pluggable Interface', () => {
-    test('registers all 9 candidate communication codecs with complete capabilities manifests', () => {
+    test('registers all 10 candidate communication codecs with complete capabilities manifests', () => {
       const caps = registry.listCapabilities();
       expect(caps.map((c) => c.id)).toEqual([
         'nl-baseline-v1',
@@ -56,7 +59,8 @@ describe('Medusa Agent-to-Agent Communication Codecs (Issue #71)', () => {
         'tuple-table-v1',
         'dict-intern-v1',
         'json-patch-v1',
-        'blackboard-ref-v1'
+        'blackboard-ref-v1',
+        'positional-compact-v1'
       ]);
 
       for (const cap of caps) {
@@ -100,7 +104,13 @@ describe('Medusa Agent-to-Agent Communication Codecs (Issue #71)', () => {
     });
   });
 
-  describe('2. Round-Trip Semantic Fidelity Across All 9 Codecs & 10 Scenarios', () => {
+  describe('2. Round-Trip Semantic Fidelity Across 9 Codecs & 10 Scenarios', () => {
+    // `positional-compact-v1` is deliberately excluded here: its fixed 17-column schema
+    // (Issue #85) covers every canonical field this benchmark harness exercises EXCEPT the
+    // legacy `head` branch alias and the arbitrary-shaped `sharedContext` object, neither of
+    // which the fixed-column wire format reserves a column for. Its own dedicated round-trip
+    // coverage (every field it DOES support, including special characters) lives in
+    // `signal-gate.test.js` instead of being forced into this universal-field-coverage loop.
     const codecIds = [
       'nl-baseline-v1',
       'compact-json-v1',

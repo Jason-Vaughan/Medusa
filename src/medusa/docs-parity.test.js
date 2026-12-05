@@ -140,7 +140,7 @@ describe('Documentation Parity: WS_CONSUMER_CONTRACT.md', () => {
     expect(serverContent).toMatch(/'experimental-codec-envelope-v1'/);
   });
 
-  test('Server exposes all 9 experimental codecs via createHubCodecRegistry() (Issue #76)', () => {
+  test('Server exposes all 10 experimental codecs via createHubCodecRegistry() (Issue #76, #85)', () => {
     expect(serverContent).toMatch(/function createHubCodecRegistry/);
     expect(serverContent).toMatch(/TupleTableCodec/);
     expect(serverContent).toMatch(/DictionaryInternCodec/);
@@ -148,7 +148,8 @@ describe('Documentation Parity: WS_CONSUMER_CONTRACT.md', () => {
     expect(serverContent).toMatch(/BlackboardRefCodec/);
 
     // Verified at runtime rather than against CodecRegistry.js's own file content: PR #74
-    // (#81) separately registers all 9 codecs directly in CodecRegistry.js, so a negative
+    // (#81) separately registers all 9 codecs directly in CodecRegistry.js, and #85 added
+    // `positional-compact-v1` as the 10th, directly in CodecRegistry.js too — so a negative
     // file-content assertion here would break the instant both PRs merge together
     // (R-Gate Round 2, PR #82).
     const MedusaServer = require('./medusa-server');
@@ -157,7 +158,7 @@ describe('Documentation Parity: WS_CONSUMER_CONTRACT.md', () => {
     expect(ids).toEqual(
       expect.arrayContaining([
         'nl-baseline-v1', 'compact-json-v1', 'graph-v1', 'graph-delta-v1', 'typed-cmd-v1',
-        'tuple-table-v1', 'dict-intern-v1', 'json-patch-v1', 'blackboard-ref-v1'
+        'tuple-table-v1', 'dict-intern-v1', 'json-patch-v1', 'blackboard-ref-v1', 'positional-compact-v1'
       ])
     );
   });
@@ -242,5 +243,44 @@ describe('Documentation Parity: WS_CONSUMER_CONTRACT.md', () => {
     expect(docContent).toMatch(/structurally valid before the Hub ever encodes it/);
     expect(serverContent).toMatch(/canonicalMessage is not a structurally valid canonical message/);
     expect(serverContent).toMatch(/Unknown codec takes priority over any canonicalMessage validation/);
+  });
+
+  test('Document and Server implement the 5-Profile Rosetta Signal Gate (Issue #85)', () => {
+    expect(docContent).toMatch(/5-Profile Rosetta Signal Gate/);
+    expect(docContent).toMatch(/audit-slice/);
+    expect(docContent).toMatch(/reasoning-safe/);
+    expect(docContent).toMatch(/sprint-blackboard/);
+    expect(docContent).toMatch(/positional-compact/);
+    expect(docContent).toMatch(/stateless-cli/);
+    expect(docContent).toMatch(/signalGateProfiles/);
+    expect(docContent).toMatch(/signal-gate-v1/);
+    expect(docContent).toMatch(/positionalOptIn/);
+
+    expect(serverContent).toMatch(/SignalGateRouter/);
+    expect(serverContent).toMatch(/resolveSignalGateCodec/);
+    expect(serverContent).toMatch(/'signal-gate-v1'/);
+    expect(serverContent).toMatch(/signalGateProfiles: this\.signalGateRouter\.listProfiles\(\)/);
+    expect(serverContent).toMatch(/positionalOptIn/);
+
+    const MedusaServer = require('./medusa-server');
+    const server = new MedusaServer({ a2aSecret: 'docs-parity-probe-secret' });
+    expect(server.signalGateRouter.listProfiles()).toEqual([
+      'audit-slice', 'reasoning-safe', 'sprint-blackboard', 'positional-compact', 'stateless-cli'
+    ]);
+  });
+
+  test('Document and Server agree on the audit-slice / hub-compiled-graph conflict alert shape (Issue #85)', () => {
+    expect(docContent).toMatch(/hub-compiled-graph/);
+    expect(docContent).toMatch(/hub\.graph_alert/);
+    expect(docContent).toMatch(/verify_and_rule/);
+    expect(docContent).toMatch(/CROSS_RECIPIENT_CONTEXT_REUSE/); // already required above; audit-slice reuses the same isolation
+
+    expect(serverContent).toMatch(/HubGraphCompiler/);
+    expect(serverContent).toMatch(/hub-compiled-graph/);
+
+    const { HubGraphCompiler } = require('./experiments/codecs/HubGraphCompiler');
+    expect(typeof HubGraphCompiler.prototype.bindScope).toBe('function');
+    expect(typeof HubGraphCompiler.prototype.compileConflictSlice).toBe('function');
+    expect(typeof HubGraphCompiler.prototype.renderWireAlert).toBe('function');
   });
 });

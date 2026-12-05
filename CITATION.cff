@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Medusa: A Policy-Driven Multi-Agent Hub and Pluggable Wire-Codec Suite for Heterogeneous LLM Fleets"
+authors:
+  - family-names: Vaughan
+    given-names: Jason
+    orcid: "https://orcid.org/0009-0005-0467-6475"
+    affiliation: "Independent Researcher"
+license: MIT
+version: "1.4.0"
+repository-code: "https://github.com/Jason-Vaughan/Medusa"
+date-released: "2026-12-05"

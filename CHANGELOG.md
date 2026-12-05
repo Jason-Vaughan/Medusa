@@ -3,9 +3,13 @@
 ## [Unreleased]
 
 ### Added
+- **Issue #85: JOSS Repository Readiness.** Added a Node.js 20 and Python 3.11 CI matrix, an offline communication-benchmark command, Contributor Covenant 2.1 governance, and concise installation, architecture, testing, and contribution documentation (#85).
+- **Ten-Codec Registry and Rosetta Profiles.** Documented the integrated `CodecRegistry` set, including `positional-compact-v1`, and the five workload profiles `stateless-cli`, `sprint-blackboard`, `reasoning-safe`, `audit-slice`, and opt-in `positional-compact`.
 - **Issue #67: Durable Send Idempotency & Receipt Reconciliation.** Added caller-supplied `idempotencyKey` support to `POST /messages/direct`, atomic persistence of `offlineQueues` and `idempotencyRecords` across Hub restarts and session clear/relaunch handoffs, `409 IDEMPOTENCY_KEY_CONFLICT` refusal on mismatched recipient/payload reuse, and read-only receipt reconciliation via `GET /messages/receipts/:idempotencyKey` (#67).
 
 ### Fixed
+- **Hub Compiled-Graph and Decoder Hardening.** Recorded the Hub's compiled-graph integration and decoder fixes for safe canonical-message recovery, profile selection, and fail-closed fallback behavior.
+- **Repository Hygiene and Privacy.** Removed internal fleet-planning artifacts and replaced environment-specific benchmark host and filesystem references with portable local-server configuration (#85).
 - **Issue #66: Heartbeat Log Deduplication and ISO 8601 Timestamps.** Updated `MedusaServer` to log listener heartbeats only when a workspace's status is first seen or changes (`active`/`idle`), gated per-beat logging behind `DEBUG`, cleared listener status upon workspace disconnect/deregistration, and prefixed server log lines with ISO 8601 timestamps (#66).
 - **Issue #64: Preserve Hub Message ID Across A2A Propagation.** Stored the A2A ledger identifier on `msgPayload.a2aId` instead of overwriting `msgPayload.id` in `POST /messages/direct`, preventing ACK and idempotency ID mismatches (#64).
 

@@ -4,8 +4,8 @@
  * Automated Test Suite for the Live Multi-Model Codec Evaluation Adapter (`Medusa#74`).
  *
  * Verifies:
- * 1. Offline deterministic evaluation across all 9 registered codecs (frontier + Monad-1 rows).
- * 2. Live Monad-1 HTTP querying against a mocked transport (never a real network call).
+ * 1. Offline deterministic evaluation across all registered codecs (frontier + local-model rows).
+ * 2. Live local Ollama HTTP querying against a mocked transport (never a real network call).
  * 3. Graceful handling of malformed/truncated model output and transport-level errors.
  * 4. Request timeout handling via an injected, signal-aware mock transport.
  * 5. Markdown report generation.
@@ -115,7 +115,7 @@ describe('LiveModelAdapter (Issue #74)', () => {
     });
   });
 
-  describe('2. Live Monad-1 HTTP querying against a mocked transport', () => {
+  describe('2. Live local Ollama HTTP querying against a mocked transport', () => {
     test('scores a well-formed mocked Ollama /api/chat response correctly', async () => {
       const registry = new CodecRegistry();
       const codec = registry.get('compact-json-v1');
@@ -235,7 +235,7 @@ describe('LiveModelAdapter (Issue #74)', () => {
       }
     );
 
-    test('evaluateMonad1 requests a larger num_predict for gpt-oss:120b than the other Monad-1 models', async () => {
+    test('evaluateMonad1 requests a larger num_predict for gpt-oss:120b than the other local models', async () => {
       const captured = [];
       const adapter = new LiveModelAdapter({
         transport: async (url, init) => {
@@ -421,8 +421,8 @@ describe('LiveModelAdapter (Issue #74)', () => {
     });
   });
 
-  describe('7. runMatrix groups Monad-1 queries by model to avoid repeated VRAM swaps', () => {
-    test('all Monad-1 rows for model 1 come before any row for model 2', async () => {
+  describe('7. runMatrix groups local-model queries by model to avoid repeated VRAM swaps', () => {
+    test('all local-model rows for model 1 come before any row for model 2', async () => {
       const seenModels = [];
       const adapter = new LiveModelAdapter({
         transport: async (url, init) => {
@@ -470,7 +470,7 @@ describe('LiveModelAdapter (Issue #74)', () => {
       expect(md).toContain('`claude`');
       expect(md).toContain('`tuple-table-v1`');
       expect(md).toContain('`frontier-deterministic`');
-      expect(md).toContain('Real Monad-1 Decode-Rate Reference');
+      expect(md).toContain('Local Open-Weight Decode-Rate Reference');
       expect(md).toContain('qwen3.6:35b-a3b');
 
       const dataRow = md.split('\n').find((line) => line.includes('`claude`') && line.includes('`tuple-table-v1`'));

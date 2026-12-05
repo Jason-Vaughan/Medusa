@@ -4,7 +4,7 @@
 - **Mode:** `offline-deterministic`
 - **Generated At:** `2026-11-09T07:29:30.363Z`
 
-> Frontier profiles (`claude`, `codex`, `antigravity`) have no live completion endpoint wired into this harness and are always scored deterministically against each codec's own encode/decode output (`mode: frontier-deterministic`) as a reproducible upper-bound baseline. Only the three Monad-1 open-weight models are queried live over HTTP when run with `offline: false`.
+> Frontier profiles (`claude`, `codex`, `antigravity`) have no live completion endpoint wired into this harness and are always scored deterministically against each codec's own encode/decode output (`mode: frontier-deterministic`) as a reproducible upper-bound baseline. Only the three configured local open-weight models are queried live over HTTP when run with `offline: false`.
 
 ## 1. Per-Model, Per-Codec Matrix
 
@@ -67,9 +67,9 @@
 
 ---
 
-## 2. Real Monad-1 Decode-Rate Reference (from `docs/research/TANGLECLAW_AIDER_INTEGRATION_FEEDBACK.md`)
+## 2. Local Open-Weight Decode-Rate Reference
 
-Measured (not simulated) Suite A/B decode rates against `http://monad-1.tail123678.ts.net:11435/api/chat` (`temperature: 0`), evaluated by `Medusa-Lane-C` under `#75`:
+Measured (not simulated) Suite A/B decode rates against an Ollama-compatible local model server (`temperature: 0`):
 
 | Model | Setting | Decode Rate | End-to-End Eval Duration | Note |
 |---|---|---:|---:|---|

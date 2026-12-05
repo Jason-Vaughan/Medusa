@@ -7,9 +7,9 @@
  * and scoring the result on schema adherence, constraint retention, and round-trip semantic
  * fidelity. Two evaluation paths:
  *
- * - **Monad-1 open-weight models** (`gpt-oss:120b`, `qwen3-coder-next:q4_K_M`, `qwen3.6:35b-a3b`)
+ * - **Local open-weight models** (`gpt-oss:120b`, `qwen3-coder-next:q4_K_M`, `qwen3.6:35b-a3b`)
  *   are queried live over HTTP against an Ollama-compatible `/api/chat` endpoint (default
- *   `http://monad-1.tail123678.ts.net:11435`), via an injectable `transport` function so tests
+ *   `http://127.0.0.1:11434`), via an injectable `transport` function so tests
  *   never make a real network call.
  * - **Frontier engine profiles** (`claude`, `codex`, `antigravity`) have no live completion
  *   endpoint wired into this harness, so they are always evaluated deterministically against
@@ -17,7 +17,7 @@
  *   ground-truth comparison point, never a fabricated "live" call to an endpoint this harness
  *   does not actually have credentials or wiring for.
  *
- * `runMatrix({ offline: true })` (the default) never touches the network: Monad-1 rows also run
+ * `runMatrix({ offline: true })` (the default) never touches the network: local-model rows also run
  * through the same deterministic path as frontier rows, so `npm test` is 100% offline.
  */
 
@@ -25,7 +25,7 @@ const { CodecRegistry, validateCanonicalMessage, HEAVY_FIELDS, isArtifactPointer
 const { BENCHMARK_SCENARIOS } = require('./scenarios');
 const { measureSemanticPreservation, createCodecState } = require('./harness');
 
-const DEFAULT_BASE_URL = 'http://monad-1.tail123678.ts.net:11435';
+const DEFAULT_BASE_URL = process.env.OLLAMA_ENDPOINT || 'http://127.0.0.1:11434';
 const DEFAULT_TIMEOUT_MS = 30000;
 
 const MONAD1_MODELS = ['gpt-oss:120b', 'qwen3-coder-next:q4_K_M', 'qwen3.6:35b-a3b'];
@@ -224,12 +224,12 @@ function scoreCandidate(codec, message, wireText, decodeContext = {}) {
 }
 
 /**
- * Multi-model (frontier + Monad-1 open-weight) codec evaluation adapter.
+ * Multi-model (frontier + local open-weight) codec evaluation adapter.
  */
 class LiveModelAdapter {
   /**
    * @param {object} [options={}] - Adapter configuration.
-   * @param {string} [options.baseUrl] - Ollama-compatible base URL for Monad-1.
+   * @param {string} [options.baseUrl] - Ollama-compatible local model-server base URL.
    * @param {number} [options.timeoutMs] - Per-request timeout in milliseconds.
    * @param {Function} [options.transport] - `(url, requestInit) => Promise<Response>`-shaped
    *   transport, injected so tests never hit the network. Defaults to global `fetch` if present.
@@ -249,7 +249,7 @@ class LiveModelAdapter {
   }
 
   /**
-   * Queries a Monad-1 Ollama model live over HTTP for a single chat completion.
+   * Queries a local Ollama model live over HTTP for a single chat completion.
    *
    * @param {string} model - Ollama model tag (e.g. `"gpt-oss:120b"`).
    * @param {string} prompt - User prompt text.
@@ -307,7 +307,7 @@ class LiveModelAdapter {
           wallMs,
           evalDurationMs: 0,
           tokPerSec: 0,
-          error: `Monad-1 request failed: ${statusText}`
+          error: `Local model-server request failed: ${statusText}`
         };
       }
 
@@ -366,11 +366,11 @@ class LiveModelAdapter {
   }
 
   /**
-   * Evaluates one codec against one Monad-1 model: live over HTTP when `offline` is false,
+   * Evaluates one codec against one local model: live over HTTP when `offline` is false,
    * otherwise via the deterministic offline path.
    *
    * @param {string} codecId - Registered codec id.
-   * @param {string} model - Monad-1 Ollama model tag.
+   * @param {string} model - Local Ollama model tag.
    * @param {{ offline?: boolean, message?: object }} [options={}] - Evaluation options.
    * @returns {Promise<object>} Per-model, per-codec evaluation result.
    */
@@ -483,7 +483,7 @@ class LiveModelAdapter {
 
   /**
    * Runs the full matrix: every selected codec against every frontier profile and every
-   * Monad-1 model.
+   * local open-weight model.
    *
    * @param {{ offline?: boolean, codecIds?: string[], frontierProfiles?: string[], monad1Models?: string[] }} [options={}] - Matrix options.
    * @returns {Promise<{ generatedAt: string, mode: string, rows: object[] }>}
@@ -503,7 +503,7 @@ class LiveModelAdapter {
     }
 
     // Grouped by model (outer loop), not by codec: on a live run this is the order Ollama
-    // actually serves requests in, so each Monad-1 model loads into VRAM once instead of being
+    // actually serves requests in, so each local model loads into VRAM once instead of being
     // swapped in and out once per codec (27 swaps instead of 3).
     for (const model of monad1Models) {
       for (const codecId of codecIds) {
@@ -518,7 +518,7 @@ class LiveModelAdapter {
 
 /**
  * Renders a `runMatrix()` result as a Markdown report comparing every codec across frontier
- * profiles and Monad-1 open-weight models.
+ * profiles and local open-weight models.
  *
  * @param {{ generatedAt: string, mode: string, rows: object[] }} matrix - Output of `runMatrix()`.
  * @returns {string} Markdown report text.
@@ -532,7 +532,7 @@ function generateLiveModelMatrixReport(matrix) {
   lines.push(`- **Generated At:** \`${matrix.generatedAt}\``);
   lines.push('');
   lines.push(
-    "> Frontier profiles (`claude`, `codex`, `antigravity`) have no live completion endpoint wired into this harness and are always scored deterministically against each codec's own encode/decode output (`mode: frontier-deterministic`) as a reproducible upper-bound baseline. Only the three Monad-1 open-weight models are queried live over HTTP when run with `offline: false`."
+    "> Frontier profiles (`claude`, `codex`, `antigravity`) have no live completion endpoint wired into this harness and are always scored deterministically against each codec's own encode/decode output (`mode: frontier-deterministic`) as a reproducible upper-bound baseline. Only the three configured local open-weight models are queried live over HTTP when run with `offline: false`."
   );
   lines.push('');
   lines.push('## 1. Per-Model, Per-Codec Matrix');
@@ -553,10 +553,10 @@ function generateLiveModelMatrixReport(matrix) {
   lines.push('');
   lines.push('---');
   lines.push('');
-  lines.push('## 2. Real Monad-1 Decode-Rate Reference (from `docs/research/TANGLECLAW_AIDER_INTEGRATION_FEEDBACK.md`)');
+  lines.push('## 2. Local Open-Weight Decode-Rate Reference');
   lines.push('');
   lines.push(
-    'Measured (not simulated) Suite A/B decode rates against `http://monad-1.tail123678.ts.net:11435/api/chat` (`temperature: 0`), evaluated by `Medusa-Lane-C` under `#75`:'
+    'Measured (not simulated) Suite A/B decode rates against an Ollama-compatible local model server (`temperature: 0`):'
   );
   lines.push('');
   lines.push('| Model | Setting | Decode Rate | End-to-End Eval Duration | Note |');

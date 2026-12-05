@@ -33,7 +33,7 @@ Claude Code stores plan files globally at `~/.claude/plans/`. This causes proble
 **Rule: Keep plans local to the project.**
 - After creating or updating a plan in Claude Code's plan mode, copy the plan file into the project directory at `<project-root>/.claude/plans/<plan-name>.md`.
 - All memory entries and session handoffs must reference the **project-local copy** using its absolute path (e.g.,
-`/Users/jasonvaughan/Documents/Projects/MyProject/.claude/plans/my-plan.md`).
+`/workspace/project/.claude/plans/my-plan.md`).
 - Never reference plans with ambiguous relative paths like `.claude/plans/...` _ always use absolute paths.
 - Each project's plans live inside that project. Do not rely on `~/.claude/plans/` as the source of truth across sessions.
 

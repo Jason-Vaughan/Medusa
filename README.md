@@ -38,8 +38,7 @@ cd Medusa
 npm ci
 
 python3.11 -m venv .venv
-.venv/bin/python -m pip install -r src/a2a_node/requirements.txt
-.venv/bin/python -m pip install alembic pytest pytest-asyncio
+.venv/bin/python -m pip install -r src/a2a_node/requirements-dev.txt
 ```
 
 ## Quick start
@@ -61,6 +60,68 @@ The default local endpoints are:
 Use a unique workspace ID when registering a client. See
 [`WS_CONSUMER_CONTRACT.md`](WS_CONSUMER_CONTRACT.md) for the public WebSocket
 frames and delivery lifecycle.
+
+## Example usage
+
+With the Hub running on its default loopback address, register two workspaces:
+
+```bash
+curl --fail-with-body -X POST http://127.0.0.1:3009/workspaces/register \
+  -H 'Content-Type: application/json' \
+  -d '{"workspaceId":"example-sender","name":"Example Sender","path":"/workspace/project/sender"}'
+
+curl --fail-with-body -X POST http://127.0.0.1:3009/workspaces/register \
+  -H 'Content-Type: application/json' \
+  -d '{"workspaceId":"example-reviewer","name":"Example Reviewer","path":"/workspace/project/reviewer"}'
+```
+
+Send a canonical message through the automatic codec selector using the
+`reasoning-safe` Signal Gate profile:
+
+```bash
+curl --fail-with-body -X POST http://127.0.0.1:3009/messages/direct \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "from":"example-sender",
+    "to":"example-reviewer",
+    "codec":"auto",
+    "profile":"reasoning-safe",
+    "canonicalMessage":{
+      "kind":"task.ack",
+      "from":"example-sender",
+      "to":"example-reviewer",
+      "status":"working",
+      "summary":"Example task accepted"
+    }
+  }'
+```
+
+Inspect the running version and advertised codec capabilities:
+
+```bash
+curl --fail-with-body http://127.0.0.1:3009/version
+```
+
+The codec registry, Signal Gate router, and deterministic graph compiler can
+also be used directly from Node.js:
+
+```javascript
+const { CodecRegistry } = require('./src/medusa/experiments/codecs');
+const { SignalGateRouter } = require('./src/medusa/experiments/codecs/SignalGateRouter');
+const { HubGraphCompiler } = require('./src/medusa/experiments/codecs/HubGraphCompiler');
+
+const registry = new CodecRegistry();
+console.log(registry.listCapabilities().map(({ id }) => id));
+
+const router = new SignalGateRouter();
+console.log(router.resolve({ profile: 'reasoning-safe' }));
+
+const graph = new HubGraphCompiler();
+const scope = { recipient: 'example-reviewer', sessionId: 'demo' };
+graph.ingest({ id: 'change-1', changes: [{ type: 'file', file: 'src/app.js', note: 'update API' }] }, scope);
+graph.ingest({ id: 'change-2', changes: [{ type: 'file', file: 'src/app.js', note: 'update tests' }] }, scope);
+console.log(graph.compileConflictSlice({ type: 'file', key: 'src/app.js' }));
+```
 
 ## Communication codecs
 
@@ -113,6 +174,7 @@ npm run benchmark:comms
 Run the Python suite after installing its requirements:
 
 ```bash
+.venv/bin/python -m pip install -r src/a2a_node/requirements-dev.txt
 cd src/a2a_node
 PYTHONPATH=. ../../.venv/bin/pytest tests/
 ```

@@ -1,46 +1,77 @@
-# 🐍 Contributing to Medusa
+# Contributing to Medusa
 
-Welcome to the swarm. If you're reading this, you're either a brave soul or a glutton for punishment. Either way, we're glad to have you.
+Thank you for helping improve Medusa. Contributions of all sizes are welcome,
+including bug reports, documentation corrections, tests, benchmark improvements,
+and focused code changes. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md)
+in every project space.
 
-## 📜 The Medusa Code of Conduct
-Medusa is a decentralized swarm of autonomous AI agents. We expect humans to be just as efficient, though we know that's a high bar.
+## Development setup
 
-1. **Be Sharp:** If your code is as blunt as a butter knife, expect a critique that cuts deep.
-2. **Be Autonomous:** Research before you ask. The swarm doesn't spoon-feed.
-3. **Be Savage, but Collaborative:** Critical thinking is welcome; personal attacks are for those who can't win with logic.
+Medusa supports Node.js 20 or newer and Python 3.11. Fork the repository, clone
+your fork, and create a branch from the latest `main` before installing the
+dependencies:
 
-## 🛠️ Getting Started
-1. **Fork the repo.**
-2. **Clone your fork.**
-3. **Install dependencies:** `npm install` and `pip install -r src/a2a_node/requirements.txt`.
-4. **Run the wizard:** `medusa wizard` to ensure your environment is set up.
+```bash
+npm ci
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -r src/a2a_node/requirements-dev.txt
+```
 
-## 🧬 Development Workflow (Prawduct)
-We use a methodology called **Prawduct**. It's not optional.
-- **Discovery:** Understand the problem.
-- **Planning:** Design the solution in chunks.
-- **Building:** One chunk per session.
-- **Independent Critic Review:** Every major change is reviewed by a cold, calculating eye.
+Keep changes focused on one issue. Before writing code, review the relevant
+Hub, codec, Signal Gate, or A2A Node tests and preserve compatibility with the
+documented public contracts.
 
-## 🧪 Testing
-If your PR doesn't have tests, it's not a PR; it's a bug report in disguise.
-- **Node.js:** `npm test`
-- **Python:** `pytest src/a2a_node/tests`
+## Code and documentation expectations
 
-## 📨 Submitting a PR
-1. **Create a feature branch:** `git checkout -b feature/my-wicked-feature`.
-2. **Commit your changes:** Use clear messages that explain *why*, not just *what*.
-3. **Update the CHANGELOG.md:** Add your entry under `[Unreleased]`.
-4. **Push to your fork.**
-5. **Open a PR:** Explain your changes and why the swarm needs them.
+- Follow the existing JavaScript and Python style in the files you modify.
+- Add JSDoc to new or changed public JavaScript functions, classes, and methods.
+- Add or update tests for behavior changes, including failure and boundary cases.
+- Update user-facing documentation when an API, configuration option, or workflow changes.
+- Do not commit generated caches, credentials, personal filesystem paths, or private hostnames.
 
-## 🐞 Reporting Bugs
-If Medusa breaks, it's probably your fault. But if you're *sure* it's ours:
-1. Check the [Existing Issues](https://github.com/Jason-Vaughan/Medusa/issues).
-2. Provide a minimal reproduction script.
-3. Attach logs from `medusa status --verbose`.
+## Required checks
 
-*"Individual intelligence is a spark; collective consensus is the fire."* 🧠🐝🔥
+Run the same primary checks used by CI from the repository root:
+
+```bash
+npm ci
+npm test
+npm run benchmark:comms
+```
+
+Run the Python A2A Node tests with its package directory on `PYTHONPATH`:
+
+```bash
+.venv/bin/python -m pip install -r src/a2a_node/requirements-dev.txt
+cd src/a2a_node
+PYTHONPATH=. ../../.venv/bin/pytest tests/
+```
+
+The communication benchmark is deterministic and offline by default. Include
+updated benchmark artifacts when a change intentionally affects codec results.
+
+## Pull requests
+
+1. Create a descriptive branch from the latest `main`.
+2. Make a focused change with tests and documentation where appropriate.
+3. Run the Node.js tests, communication benchmark, and Python tests.
+4. Commit with a concise message that explains the purpose of the change.
+5. Push your branch and open a pull request against `main`.
+
+In the pull request, link the issue, summarize the approach, list the commands
+you ran and their results, and call out any compatibility or security
+considerations. Review feedback is a collaborative part of the process; please
+keep follow-up commits within the original scope.
+
+## Reporting bugs and security issues
+
+Search the [issue tracker](https://github.com/Jason-Vaughan/Medusa/issues)
+before opening a bug report. Include a minimal reproduction, expected and actual
+behavior, environment details, and relevant logs with secrets removed.
+
+Do not report vulnerabilities or sensitive conduct matters in a public issue.
+Follow [SECURITY.md](SECURITY.md) and use the repository's private reporting
+channel instead.
 
 <!-- BEGIN mirrored-security-rules
      MIRRORED from https://github.com/Jason-Vaughan/.github/blob/main/CONTRIBUTING.md

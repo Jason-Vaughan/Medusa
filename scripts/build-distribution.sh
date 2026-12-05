@@ -24,13 +24,6 @@ cp bin/verify-version.js "${DIST_DIR}/bin/"
 cp -r src/medusa/* "${DIST_DIR}/src/medusa/"
 cp -r src/a2a_node/* "${DIST_DIR}/src/a2a_node/"
 
-# Legacy Google bridge handling
-if [ -d "Medusa Chat Protocol/mcp-server-distribution/mcp-server" ]; then
-    echo "[*] Including legacy Google Bridge..."
-    mkdir -p "${DIST_DIR}/bridges/google"
-    cp -r "Medusa Chat Protocol/mcp-server-distribution/mcp-server/"* "${DIST_DIR}/bridges/google/"
-fi
-
 # Clean up ephemeral files and test artifacts
 echo "[*] Cleaning ephemeral files..."
 rm -rf "${DIST_DIR}/src/a2a_node/venv"

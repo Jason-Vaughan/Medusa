@@ -28,6 +28,8 @@ const PROFILES = [
  * @param {boolean} [input.sharedStoreActive=false] - Whether a stateful store (e.g. a bound `BlackboardStore`) already exists for this recipient.
  * @param {boolean} [input.positionalOptIn=false] - Whether BOTH sender and receiver have advertised `positionalOptIn`.
  * @param {boolean} [input.receiverSupportsCodecs=true] - Whether the receiver advertises any codec support at all.
+ * @param {boolean} [input.reasoningModel=false] - Whether the sender or the receiver is a reasoning/thinking model; auto-triggers `reasoning-safe` even with no explicit `profile`.
+ * @param {string} [input.canonicalMessageKind] - `canonicalMessage.kind`, if supplied; `"audit.conflict"` auto-triggers `audit-slice` even with no explicit `profile`.
  * @returns {{ profile: string, codecId: string, advisory?: object, warning?: string }}
  */
 function resolveSignalGateProfile(input = {}) {
@@ -36,19 +38,21 @@ function resolveSignalGateProfile(input = {}) {
     turnCount = 0,
     sharedStoreActive = false,
     positionalOptIn = false,
-    receiverSupportsCodecs = true
+    receiverSupportsCodecs = true,
+    reasoningModel = false,
+    canonicalMessageKind
   } = input;
 
   if (!receiverSupportsCodecs) {
     return { profile: 'fallback', codecId: 'nl-baseline-v1' };
   }
-  if (profile === 'audit-slice') {
+  if (profile === 'audit-slice' || (!profile && canonicalMessageKind === 'audit.conflict')) {
     return { profile: 'audit-slice', codecId: 'hub-compiled-graph' };
   }
   if (profile === 'positional-compact' || positionalOptIn === true) {
     return { profile: 'positional-compact', codecId: 'positional-compact-v1' };
   }
-  if (profile === 'reasoning-safe') {
+  if (profile === 'reasoning-safe' || (!profile && reasoningModel === true)) {
     return { profile: 'reasoning-safe', codecId: 'compact-json-v1', advisory: { format: 'json', think: false } };
   }
   if (profile === 'sprint-blackboard' || (turnCount >= 3 && sharedStoreActive)) {

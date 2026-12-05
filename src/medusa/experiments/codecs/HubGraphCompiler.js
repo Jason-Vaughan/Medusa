@@ -75,6 +75,26 @@ class HubGraphCompiler {
   }
 
   /**
+   * Creates a deep, independent clone of this compiler — including its bound scope — so a
+   * caller can preview the effect of ingesting a message (e.g. to build a `hub-compiled-graph`
+   * envelope before a request has cleared idempotency/validation checks) without mutating the
+   * durable original.
+   *
+   * @returns {HubGraphCompiler}
+   */
+  clone() {
+    const copy = new HubGraphCompiler();
+    copy.events = JSON.parse(JSON.stringify(this.events));
+    for (const [key, eventIndexes] of this.resourceIndex.entries()) {
+      copy.resourceIndex.set(key, [...eventIndexes]);
+    }
+    copy._boundScopeKey = this._boundScopeKey;
+    copy._boundRecipient = this._boundRecipient;
+    copy._boundSession = this._boundSession;
+    return copy;
+  }
+
+  /**
    * Ingests one canonical message's self-reported structured changes into the event graph.
    * Messages carrying no `changes` array (ordinary coordination traffic) are still recorded —
    * so `events` stays a faithful ordered log — but contribute no resource-index edges.

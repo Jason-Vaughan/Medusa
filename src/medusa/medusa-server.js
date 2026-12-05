@@ -870,6 +870,15 @@ class MedusaServer {
    * record. `message` may be omitted when `codecEnvelope` or `canonicalMessage` was supplied
    * instead (Issue #76), so payload equality compares `message`, `codec`, `codecEnvelope`, and
    * `canonicalMessage` together rather than requiring `message` alone.
+   *
+   * A Signal Gate request (`data.requestedProfile` set, or `data.requestedCodec === 'auto'` —
+   * captured BEFORE `previewSignalGateCodec()` overwrites `data.profile`/`data.codec`) is instead
+   * matched on the caller's raw, stable request shape (`requestedProfile`/`requestedCodec` +
+   * `canonicalMessage`), never on the Hub-resolved `codec`/`codecEnvelope`: those are a volatile
+   * function of mutable server state (turn counters, a `HubGraphCompiler`'s event history) and
+   * can legitimately differ between the original acceptance and a later retry's read-only
+   * preview, even for the exact same logical request (Architect A-Gate Finding #1, PR #86).
+   *
    * @param {object} record - Stored idempotency record
    * @param {object} data - Incoming direct message request body
    * @returns {boolean} True when recipient, sender (if provided), and full payload are identical
@@ -894,13 +903,24 @@ class MedusaServer {
       : (data.to === record.targetId || (record.to && data.to.toLowerCase() === String(record.to).toLowerCase()));
 
     const senderMatches = (data.from || null) === (record.from || null);
+    const canonicalMessageMatches =
+      JSON.stringify(data.canonicalMessage !== undefined ? data.canonicalMessage : null) ===
+      JSON.stringify(record.canonicalMessage !== undefined ? record.canonicalMessage : null);
+
+    const requestedProfile = data.requestedProfile !== undefined ? data.requestedProfile : null;
+    const requestedCodec = data.requestedCodec !== undefined ? data.requestedCodec : null;
+    const signalGateActive = requestedProfile !== null || requestedCodec === 'auto';
+
+    if (signalGateActive) {
+      const requestedProfileMatches = requestedProfile === (record.requestedProfile || null);
+      const requestedCodecMatches = requestedCodec === (record.requestedCodec || null);
+      return Boolean(recipientMatches && senderMatches && canonicalMessageMatches && requestedProfileMatches && requestedCodecMatches);
+    }
+
     const messageMatches = normalizeString(data.message) === normalizeString(record.message);
     const dataCodec = data.codec || (data.codecEnvelope && data.codecEnvelope.codec) || null;
     const codecMatches = dataCodec === (record.codec || null);
     const codecEnvelopeMatches = JSON.stringify(data.codecEnvelope || null) === JSON.stringify(record.codecEnvelope || null);
-    const canonicalMessageMatches =
-      JSON.stringify(data.canonicalMessage !== undefined ? data.canonicalMessage : null) ===
-      JSON.stringify(record.canonicalMessage !== undefined ? record.canonicalMessage : null);
     const profileMatches = (data.profile || null) === (record.profile || null);
 
     return Boolean(
@@ -916,69 +936,93 @@ class MedusaServer {
 
   /**
    * Resolves `data.profile` / `codec: "auto"` on `POST /messages/direct` via the 5-Profile
-   * Rosetta Signal Gate (Issue #85). A request naming neither is untouched — `{ active: false }`
-   * — leaving the Hub's pre-existing codec/plain-text paths as the default.
+   * Rosetta Signal Gate (Issue #85) — **read-only**: it never mutates `signalGateTurnCounts` or
+   * a stored `HubGraphCompiler` (Architect A-Gate Finding #1 on PR #86). A request later rejected
+   * by an idempotency replay/conflict check or a recipient/validation check must never have
+   * already advanced the turn counter or ingested into the graph; only `commitSignalGateCodec()`
+   * — called once a request has cleared every such check — makes either durable. A request
+   * naming neither `profile` nor `codec: "auto"` is untouched here — `{ active: false }` —
+   * leaving the Hub's pre-existing codec/plain-text paths as the default.
    *
-   * `audit-slice` is resolved all the way to a ready-to-send envelope here, built from this
-   * recipient's own `HubGraphCompiler` (ingesting `data.canonicalMessage` first, when present);
-   * every other profile only resolves to a `codecId`, left for the existing codec-negotiation
-   * pipeline below to encode and validate exactly as it already does for an explicit `codec`.
+   * `audit-slice` is resolved all the way to a ready-to-send envelope here, built from a
+   * disposable **clone** of this recipient's `HubGraphCompiler` (ingesting `data.canonicalMessage`
+   * into the clone only, when present) — so the preview is byte-identical to what
+   * `commitSignalGateCodec()` later makes durable, without yet making it durable. Every other
+   * profile only resolves to a `codecId`, left for the existing codec-negotiation pipeline below
+   * to encode and validate exactly as it already does for an explicit `codec`.
+   *
+   * `signalGateTurnCounts` / `hubGraphCompilers` are keyed by the canonical resolved `targetId`
+   * (falling back to raw `data.to` only when it cannot be resolved), so an id and its
+   * human-readable name alias share the same turn count and graph rather than silently forking.
    *
    * @param {object} data - Parsed `POST /messages/direct` request body.
-   * @returns {{ active: boolean, profileResult?: object, codecId?: string, envelope?: object }}
+   * @returns {{ active: boolean, profileResult?: object, codecId?: string, envelope?: object, recipientKey?: string, error?: { status: number, code: string, message: string } }}
    */
-  resolveSignalGateCodec(data) {
+  previewSignalGateCodec(data) {
     const wantsSignalGate = data.profile !== undefined || data.codec === 'auto';
     if (!wantsSignalGate) {
       return { active: false };
     }
 
-    const recipientKey = data.to;
-    const turnCount = this.signalGateTurnCounts.get(recipientKey) || 0;
-    this.signalGateTurnCounts.set(recipientKey, turnCount + 1);
-
-    let receiverPositionalOptIn = false;
+    let targetId = null;
     try {
-      const targetId = this.resolveWorkspaceId(data.to);
-      const targetWorkspace = targetId ? this.workspaceRegistry.get(targetId) : null;
-      receiverPositionalOptIn = Boolean(targetWorkspace && targetWorkspace.positionalOptIn);
+      targetId = this.resolveWorkspaceId(data.to);
     } catch (_err) {
-      receiverPositionalOptIn = false;
+      targetId = null;
     }
+    const recipientKey = targetId || data.to;
+    const targetWorkspace = targetId ? this.workspaceRegistry.get(targetId) : null;
+    const receiverPositionalOptIn = Boolean(targetWorkspace && targetWorkspace.positionalOptIn);
+    const receiverReasoningModel = Boolean(targetWorkspace && targetWorkspace.reasoningModel);
 
+    const turnCount = this.signalGateTurnCounts.get(recipientKey) || 0;
     const profileResult = this.signalGateRouter.resolve({
       profile: data.profile,
       turnCount,
       sharedStoreActive: turnCount > 0,
       positionalOptIn: Boolean(data.positionalOptIn) && receiverPositionalOptIn,
-      receiverSupportsCodecs: data.receiverSupportsCodecs !== false
+      receiverSupportsCodecs: data.receiverSupportsCodecs !== false,
+      reasoningModel: Boolean(data.reasoningModel) || receiverReasoningModel,
+      canonicalMessageKind: data.canonicalMessage && data.canonicalMessage.kind
     });
 
     if (profileResult.codecId !== 'hub-compiled-graph') {
-      return { active: true, profileResult, codecId: profileResult.codecId };
+      return { active: true, profileResult, codecId: profileResult.codecId, recipientKey };
     }
 
-    if (!this.hubGraphCompilers.has(recipientKey)) {
-      this.hubGraphCompilers.set(recipientKey, new HubGraphCompiler());
+    if (data.canonicalMessage && !this.recipientsMatch(data.to, data.canonicalMessage.to)) {
+      return {
+        active: true,
+        profileResult,
+        recipientKey,
+        error: {
+          status: 400,
+          code: 'INVALID_CODEC_ENVELOPE',
+          message: `canonicalMessage.to ("${data.canonicalMessage.to}") does not match the request's recipient ("${data.to}")`
+        }
+      };
     }
-    const compiler = this.hubGraphCompilers.get(recipientKey);
+
+    const existingCompiler = this.hubGraphCompilers.get(recipientKey);
+    const previewCompiler = existingCompiler ? existingCompiler.clone() : new HubGraphCompiler();
     if (data.canonicalMessage) {
-      compiler.ingest(data.canonicalMessage, { recipient: recipientKey });
+      previewCompiler.ingest(data.canonicalMessage, { recipient: recipientKey });
     }
 
-    const slice = compiler.compileConflictSlice(data.auditTarget || {});
+    const slice = previewCompiler.compileConflictSlice(data.auditTarget || {});
     const envelopeFields = {
       from: data.from,
       to: data.to,
       pr: data.canonicalMessage && data.canonicalMessage.pr,
       headRefOid: data.canonicalMessage && data.canonicalMessage.headRefOid
     };
-    const wireText = compiler.renderWireAlert(slice, envelopeFields);
-    const canonicalAlert = compiler.toCanonicalMessage(slice, envelopeFields);
+    const wireText = previewCompiler.renderWireAlert(slice, envelopeFields);
+    const canonicalAlert = previewCompiler.toCanonicalMessage(slice, envelopeFields);
 
     return {
       active: true,
       profileResult,
+      recipientKey,
       envelope: {
         codec: 'hub-compiled-graph',
         schemaVersion: '1.0.0',
@@ -988,6 +1032,30 @@ class MedusaServer {
         metadata: { profile: profileResult.profile, hops: slice.hops }
       }
     };
+  }
+
+  /**
+   * Makes a `previewSignalGateCodec()` resolution durable. Call this ONLY once a request has
+   * cleared every idempotency-replay and recipient/validation check and is genuinely being
+   * accepted (Architect A-Gate Finding #1 on PR #86) — never earlier, or a retried/rejected
+   * request would double-advance the turn counter or double-ingest into the graph.
+   *
+   * @param {object} data - Parsed `POST /messages/direct` request body.
+   * @param {{ active: boolean, profileResult?: object, recipientKey?: string }} resolution - Result of `previewSignalGateCodec(data)`.
+   */
+  commitSignalGateCodec(data, resolution) {
+    if (!resolution || !resolution.active) return;
+
+    const recipientKey = resolution.recipientKey;
+    this.signalGateTurnCounts.set(recipientKey, (this.signalGateTurnCounts.get(recipientKey) || 0) + 1);
+
+    if (resolution.profileResult.codecId !== 'hub-compiled-graph') return;
+    if (!this.hubGraphCompilers.has(recipientKey)) {
+      this.hubGraphCompilers.set(recipientKey, new HubGraphCompiler());
+    }
+    if (data.canonicalMessage) {
+      this.hubGraphCompilers.get(recipientKey).ingest(data.canonicalMessage, { recipient: recipientKey });
+    }
   }
 
   /**
@@ -1574,7 +1642,11 @@ class MedusaServer {
             lastSeen: now,
             // Signal Gate (Issue #85) `positional-compact` opt-in: this workspace agrees to
             // receive `positional-compact-v1`-encoded messages when the sender also opts in.
-            positionalOptIn: Boolean(data.positionalOptIn)
+            positionalOptIn: Boolean(data.positionalOptIn),
+            // Signal Gate (Issue #85) `reasoning-safe` auto-trigger: this workspace is a
+            // reasoning/thinking model, so `compact-json-v1` + `{format:"json",think:false}` is
+            // selected automatically on `codec: "auto"` even with no explicit `profile`.
+            reasoningModel: Boolean(data.reasoningModel)
           };
           
           this.workspaceRegistry.set(workspaceId, workspace);
@@ -1704,6 +1776,12 @@ class MedusaServer {
       if (pathname === '/messages/direct' && req.method === 'POST') {
         try {
           const data = await this.readRequestBody(req);
+          // Captured BEFORE previewSignalGateCodec()/the codec-negotiation block below ever
+          // touch data.profile/data.codec, so matchesIdempotencyRecord() always has the caller's
+          // stable original request shape to compare a Signal Gate retry against (see its JSDoc;
+          // Architect A-Gate Finding #1, PR #86).
+          data.requestedProfile = data.profile !== undefined ? data.profile : null;
+          data.requestedCodec = data.codec !== undefined ? data.codec : null;
           const { key: idempotencyKey, error: keyError } = this.extractIdempotencyKey(req, data);
           if (keyError) {
             res.statusCode = 400;
@@ -1714,116 +1792,136 @@ class MedusaServer {
 
           // 5-Profile Rosetta Signal Gate (Issue #85): a caller opts in with `profile` or
           // `codec: "auto"`; anything else leaves `data` untouched and falls through to the
-          // pre-existing codec/plain-text paths below unchanged. `audit-slice` is special: its
-          // envelope is built directly from this recipient's own `HubGraphCompiler` by the Hub
-          // itself, so it is trusted and skips the caller-input `codecEnvelope` validation that
-          // every other profile (which only ever picks a `codec` id for the existing pipeline
-          // below to encode and validate exactly as it already does) still goes through.
-          const signalGateResolution = this.resolveSignalGateCodec(data);
+          // pre-existing codec/plain-text paths below unchanged. Read-only preview — see
+          // `previewSignalGateCodec()` — so a request this method later rejects, or that turns
+          // out to be an idempotency replay, never advances `signalGateTurnCounts` or ingests
+          // into a `HubGraphCompiler`; `commitSignalGateCodec()` does that once accepted, below.
+          // `audit-slice` is special: its envelope is built directly from a clone of this
+          // recipient's own `HubGraphCompiler`, so it is trusted and skips the caller-input
+          // `codecEnvelope` validation that every other profile (which only ever picks a `codec`
+          // id for the existing pipeline below to encode and validate exactly as it already does)
+          // still goes through.
+          const signalGateResolution = this.previewSignalGateCodec(data);
           if (signalGateResolution.active) {
             data.profile = signalGateResolution.profileResult.profile;
+          }
+          if (signalGateResolution.error) {
+            res.statusCode = signalGateResolution.error.status;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ error: signalGateResolution.error.message, code: signalGateResolution.error.code }));
+            return;
           }
 
           if (signalGateResolution.active && signalGateResolution.envelope) {
             data.codec = signalGateResolution.envelope.codec;
             data.codecEnvelope = signalGateResolution.envelope;
           } else {
-          if (signalGateResolution.active && signalGateResolution.codecId) {
-            data.codec = signalGateResolution.codecId;
+            if (signalGateResolution.active && signalGateResolution.codecId) {
+              data.codec = signalGateResolution.codecId;
+            }
+
+            // Opt-in experimental codec negotiation (Issue #76): accept either a caller-supplied
+            // codecEnvelope, or a { codec, canonicalMessage } pair the Hub encodes on the caller's
+            // behalf. Resolved BEFORE any idempotency replay check so replay matching compares the
+            // same normalized shape every time.
+            if (data.codecEnvelope !== undefined && data.codecEnvelope !== null) {
+              if (
+                data.codec !== undefined && data.codec !== null &&
+                data.codecEnvelope && data.codec !== data.codecEnvelope.codec
+              ) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  error: `codec "${data.codec}" does not match codecEnvelope.codec "${data.codecEnvelope.codec}"`,
+                  code: 'INVALID_CODEC_ENVELOPE'
+                }));
+                return;
+              }
+
+              const validation = this.validateCodecEnvelope(data.codecEnvelope, data.to);
+              if (!validation.ok) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: validation.error, code: validation.code }));
+                return;
+              }
+              data.codec = data.codecEnvelope.codec;
+            } else if (data.codec !== undefined && data.codec !== null) {
+              if (data.canonicalMessage === undefined) {
+                const isKnownCodec = Boolean(this.codecRegistry.get(data.codec));
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  error: isKnownCodec
+                    ? `codec "${data.codec}" was supplied without a codecEnvelope or canonicalMessage to encode`
+                    : `Unknown or unsupported codec ID: "${data.codec}"`,
+                  code: isKnownCodec ? 'INVALID_CODEC_ENVELOPE' : 'UNSUPPORTED_CODEC'
+                }));
+                return;
+              }
+
+              // Unknown codec takes priority over any canonicalMessage validation below.
+              if (!this.codecRegistry.get(data.codec)) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: `Unknown or unsupported codec ID: "${data.codec}"`, code: 'UNSUPPORTED_CODEC' }));
+                return;
+              }
+
+              if (
+                !data.canonicalMessage || typeof data.canonicalMessage !== 'object' || Array.isArray(data.canonicalMessage) ||
+                !validateCanonicalMessage(data.canonicalMessage).structuralValid
+              ) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  error: 'canonicalMessage is not a structurally valid canonical message',
+                  code: 'INVALID_CODEC_ENVELOPE'
+                }));
+                return;
+              }
+
+              if (!this.recipientsMatch(data.to, data.canonicalMessage.to)) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  error: `canonicalMessage.to ("${data.canonicalMessage.to}") does not match the request's recipient ("${data.to}")`,
+                  code: 'INVALID_CODEC_ENVELOPE'
+                }));
+                return;
+              }
+
+              const encResult = this.encodeCanonicalMessageWithCodec(data.codec, data.canonicalMessage);
+              if (!encResult.ok) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: encResult.error, code: encResult.code }));
+                return;
+              }
+
+              // Run the exact same validation the { codecEnvelope } path enforces, so both paths
+              // guarantee identical invariants (Issue #76 R-Gate Round 7).
+              const postEncodeValidation = this.validateCodecEnvelope(encResult.envelope, data.to);
+              if (!postEncodeValidation.ok) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: postEncodeValidation.error, code: postEncodeValidation.code }));
+                return;
+              }
+
+              data.codecEnvelope = encResult.envelope;
+              data.codec = encResult.envelope.codec;
+            }
           }
 
-          // Opt-in experimental codec negotiation (Issue #76): accept either a caller-supplied
-          // codecEnvelope, or a { codec, canonicalMessage } pair the Hub encodes on the caller's
-          // behalf. Resolved BEFORE any idempotency replay check so replay matching compares the
-          // same normalized shape every time.
-          if (data.codecEnvelope !== undefined && data.codecEnvelope !== null) {
-            if (
-              data.codec !== undefined && data.codec !== null &&
-              data.codecEnvelope && data.codec !== data.codecEnvelope.codec
-            ) {
-              res.statusCode = 400;
-              res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify({
-                error: `codec "${data.codec}" does not match codecEnvelope.codec "${data.codecEnvelope.codec}"`,
-                code: 'INVALID_CODEC_ENVELOPE'
-              }));
-              return;
-            }
-
-            const validation = this.validateCodecEnvelope(data.codecEnvelope, data.to);
-            if (!validation.ok) {
-              res.statusCode = 400;
-              res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify({ error: validation.error, code: validation.code }));
-              return;
-            }
-            data.codec = data.codecEnvelope.codec;
-          } else if (data.codec !== undefined && data.codec !== null) {
-            if (data.canonicalMessage === undefined) {
-              const isKnownCodec = Boolean(this.codecRegistry.get(data.codec));
-              res.statusCode = 400;
-              res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify({
-                error: isKnownCodec
-                  ? `codec "${data.codec}" was supplied without a codecEnvelope or canonicalMessage to encode`
-                  : `Unknown or unsupported codec ID: "${data.codec}"`,
-                code: isKnownCodec ? 'INVALID_CODEC_ENVELOPE' : 'UNSUPPORTED_CODEC'
-              }));
-              return;
-            }
-
-            // Unknown codec takes priority over any canonicalMessage validation below.
-            if (!this.codecRegistry.get(data.codec)) {
-              res.statusCode = 400;
-              res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify({ error: `Unknown or unsupported codec ID: "${data.codec}"`, code: 'UNSUPPORTED_CODEC' }));
-              return;
-            }
-
-            if (
-              !data.canonicalMessage || typeof data.canonicalMessage !== 'object' || Array.isArray(data.canonicalMessage) ||
-              !validateCanonicalMessage(data.canonicalMessage).structuralValid
-            ) {
-              res.statusCode = 400;
-              res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify({
-                error: 'canonicalMessage is not a structurally valid canonical message',
-                code: 'INVALID_CODEC_ENVELOPE'
-              }));
-              return;
-            }
-
-            if (!this.recipientsMatch(data.to, data.canonicalMessage.to)) {
-              res.statusCode = 400;
-              res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify({
-                error: `canonicalMessage.to ("${data.canonicalMessage.to}") does not match the request's recipient ("${data.to}")`,
-                code: 'INVALID_CODEC_ENVELOPE'
-              }));
-              return;
-            }
-
-            const encResult = this.encodeCanonicalMessageWithCodec(data.codec, data.canonicalMessage);
-            if (!encResult.ok) {
-              res.statusCode = 400;
-              res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify({ error: encResult.error, code: encResult.code }));
-              return;
-            }
-
-            // Run the exact same validation the { codecEnvelope } path enforces, so both paths
-            // guarantee identical invariants (Issue #76 R-Gate Round 7).
-            const postEncodeValidation = this.validateCodecEnvelope(encResult.envelope, data.to);
-            if (!postEncodeValidation.ok) {
-              res.statusCode = 400;
-              res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify({ error: postEncodeValidation.error, code: postEncodeValidation.code }));
-              return;
-            }
-
-            data.codecEnvelope = encResult.envelope;
-            data.codec = encResult.envelope.codec;
-          }
+          // Signal Gate advisory (Issue #85, Architect A-Gate Finding #2): surface e.g.
+          // reasoning-safe's `{ format: "json", think: false }` to both the recipient (via the
+          // envelope metadata it already reads) and the sender (via the HTTP response below).
+          if (signalGateResolution.active && signalGateResolution.profileResult.advisory && data.codecEnvelope) {
+            data.codecEnvelope.metadata = {
+              ...data.codecEnvelope.metadata,
+              advisory: signalGateResolution.profileResult.advisory
+            };
           }
 
           if (data.codecEnvelope && (typeof data.message !== 'string' || data.message.length === 0)) {
@@ -1903,7 +2001,12 @@ class MedusaServer {
             res.end(JSON.stringify({ error: `Peer/Workspace ${data.to} not found. If this is a stale ID, try passing the human-readable name in 'to' instead.` }));
             return;
           }
-          
+
+          // Signal Gate commit (Issue #85, Architect A-Gate Finding #1): only now — every
+          // idempotency-replay and recipient/validation check above has already returned early
+          // for anything that fails or replays — do we make the preview above durable.
+          this.commitSignalGateCodec(data, signalGateResolution);
+
           const isOnline = this.wsClients.has(targetId);
           let directDelivered = false;
           let generatedId = crypto.randomUUID();
@@ -1949,6 +2052,8 @@ class MedusaServer {
               codecEnvelope: data.codecEnvelope || null,
               canonicalMessage: data.canonicalMessage !== undefined ? data.canonicalMessage : null,
               profile: data.profile || null,
+              requestedProfile: data.requestedProfile || null,
+              requestedCodec: data.requestedCodec || null,
               status: isOnline ? 'received' : 'queued',
               delivered: false,
               acked: false,
@@ -2027,15 +2132,18 @@ class MedusaServer {
             msgPayload.a2aId = result.data.id;
           }
 
-          const responsePayload = { 
-            success: true, 
-            status: isOnline ? 'received' : 'queued', 
+          const responsePayload = {
+            success: true,
+            status: isOnline ? 'received' : 'queued',
             id: msgPayload.id,
             messageId: msgPayload.id,
-            message: isOnline 
-              ? 'Message delivered directly to workspace via WebSocket.' 
+            message: isOnline
+              ? 'Message delivered directly to workspace via WebSocket.'
               : 'Workspace offline. Message queued in Hub inbox.'
           };
+          if (signalGateResolution.active && signalGateResolution.profileResult.advisory) {
+            responsePayload.advisory = signalGateResolution.profileResult.advisory;
+          }
           if (idempotencyKey) {
             responsePayload.idempotencyKey = idempotencyKey;
             responsePayload.replayed = false;

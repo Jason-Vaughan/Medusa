@@ -257,7 +257,8 @@ describe('Documentation Parity: WS_CONSUMER_CONTRACT.md', () => {
     expect(docContent).toMatch(/positionalOptIn/);
 
     expect(serverContent).toMatch(/SignalGateRouter/);
-    expect(serverContent).toMatch(/resolveSignalGateCodec/);
+    expect(serverContent).toMatch(/previewSignalGateCodec/);
+    expect(serverContent).toMatch(/commitSignalGateCodec/);
     expect(serverContent).toMatch(/'signal-gate-v1'/);
     expect(serverContent).toMatch(/signalGateProfiles: this\.signalGateRouter\.listProfiles\(\)/);
     expect(serverContent).toMatch(/positionalOptIn/);
@@ -267,6 +268,30 @@ describe('Documentation Parity: WS_CONSUMER_CONTRACT.md', () => {
     expect(server.signalGateRouter.listProfiles()).toEqual([
       'audit-slice', 'reasoning-safe', 'sprint-blackboard', 'positional-compact', 'stateless-cli'
     ]);
+  });
+
+  test('Document and Server agree on the Signal Gate A-Gate fixes: read-only preview, advisory propagation, and auto-triggers (Issue #85 PR #86)', () => {
+    expect(docContent).toMatch(/read-only/);
+    expect(docContent).toMatch(/advisory.*propagation/i);
+    expect(docContent).toMatch(/reasoningModel/);
+    expect(docContent).toMatch(/audit\.conflict/);
+    expect(docContent).toMatch(/resolved `?targetId`?/);
+    expect(docContent).toMatch(/requestedProfile|caller's original, stable `profile`/);
+
+    expect(serverContent).toMatch(/signalGateTurnCounts/);
+    expect(serverContent).toMatch(/\.clone\(\)/);
+    expect(serverContent).toMatch(/reasoningModel/);
+    expect(serverContent).toMatch(/canonicalMessageKind/);
+    expect(serverContent).toMatch(/requestedProfile/);
+    expect(serverContent).toMatch(/requestedCodec/);
+    expect(serverContent).toMatch(/data\.codecEnvelope\.metadata = \{/);
+    expect(serverContent).toMatch(/responsePayload\.advisory = signalGateResolution\.profileResult\.advisory/);
+
+    const { HubGraphCompiler } = require('./experiments/codecs/HubGraphCompiler');
+    expect(typeof HubGraphCompiler.prototype.clone).toBe('function');
+    const { resolveSignalGateProfile } = require('./experiments/codecs/SignalGateRouter');
+    expect(resolveSignalGateProfile({ reasoningModel: true }).profile).toBe('reasoning-safe');
+    expect(resolveSignalGateProfile({ canonicalMessageKind: 'audit.conflict' }).profile).toBe('audit-slice');
   });
 
   test('Document and Server agree on the audit-slice / hub-compiled-graph conflict alert shape (Issue #85)', () => {

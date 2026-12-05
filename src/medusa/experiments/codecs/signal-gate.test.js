@@ -149,6 +149,23 @@ describe('SignalGateRouter (5-Profile Rosetta Signal Gate)', () => {
     expect(result.codecId).toBe('nl-baseline-v1');
     expect(result.warning).toMatch(/made-up-profile/);
   });
+
+  test('A-Gate #2: reasoningModel auto-triggers reasoning-safe with no explicit profile, but never overrides one', () => {
+    expect(resolveSignalGateProfile({ reasoningModel: true })).toEqual({
+      profile: 'reasoning-safe',
+      codecId: 'compact-json-v1',
+      advisory: { format: 'json', think: false }
+    });
+    expect(resolveSignalGateProfile({ reasoningModel: true, profile: 'stateless-cli' }).profile).toBe('stateless-cli');
+  });
+
+  test('A-Gate #2: canonicalMessageKind === "audit.conflict" auto-triggers audit-slice with no explicit profile, but never overrides one', () => {
+    expect(resolveSignalGateProfile({ canonicalMessageKind: 'audit.conflict' })).toEqual({
+      profile: 'audit-slice',
+      codecId: 'hub-compiled-graph'
+    });
+    expect(resolveSignalGateProfile({ canonicalMessageKind: 'audit.conflict', profile: 'stateless-cli' }).profile).toBe('stateless-cli');
+  });
 });
 
 describe('HubGraphCompiler (deterministic hub-compiled-graph projection)', () => {
@@ -218,6 +235,27 @@ describe('HubGraphCompiler (deterministic hub-compiled-graph projection)', () =>
     const compiler = new HubGraphCompiler();
     compiler.ingest({ id: 'm1', kind: 'state.update', from: 'A', to: 'B' }, { recipient: 'Medusa-PM' });
     expect(() => compiler.ingest({ id: 'm2', kind: 'state.update', from: 'A', to: 'C' }, { recipient: 'Someone-Else' })).toThrow(
+      /CROSS_RECIPIENT_CONTEXT_REUSE/
+    );
+  });
+
+  test('A-Gate #1: clone() lets a caller preview an ingest without mutating the original', () => {
+    const compiler = new HubGraphCompiler();
+    const scope = { recipient: 'Medusa-PM' };
+    compiler.ingest({ id: 'm1', kind: 'state.update', from: 'A', to: 'B', changes: [{ type: 'api', api: 'foo', note: 'first' }] }, scope);
+
+    const preview = compiler.clone();
+    preview.ingest({ id: 'm2', kind: 'state.update', from: 'A', to: 'B', changes: [{ type: 'api', api: 'foo', note: 'second' }] }, scope);
+
+    // The clone sees the preview ingest...
+    expect(preview.events).toHaveLength(2);
+    expect(preview.compileConflictSlice().hops).toBe(2);
+    // ...but the original is untouched.
+    expect(compiler.events).toHaveLength(1);
+    expect(compiler.compileConflictSlice().ok).toBe(false);
+
+    // The clone is independently bound and still enforces isolation.
+    expect(() => preview.ingest({ id: 'm3', kind: 'state.update', from: 'A', to: 'C' }, { recipient: 'Someone-Else' })).toThrow(
       /CROSS_RECIPIENT_CONTEXT_REUSE/
     );
   });

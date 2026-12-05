@@ -3552,6 +3552,157 @@ describe('MedusaServer', () => {
         expect(conflict.status).toBe(409);
         expect(conflict.data.code).toBe('IDEMPOTENCY_KEY_CONFLICT');
       });
+
+      // Architect A-Gate Finding #1 (PR #86): Signal Gate resolution must be read-only until a
+      // request has cleared every idempotency/validation check, or a retried request would
+      // double-advance the turn counter or double-ingest into the HubGraphCompiler.
+      test('A-Gate #1: idempotent retry of codec:"auto" across turn 2->3 is replay-safe -- 200 replayed:true, zero false 409, zero double turn-counter advance', async () => {
+        const to = 'codec-target';
+
+        await doRequest('POST', '/messages/direct', {
+          from: 'sender-ws', to, codec: 'auto',
+          canonicalMessage: { kind: 'task.assign', from: 'sender-ws', to, status: 'open' }
+        });
+        expect(server.signalGateTurnCounts.get(to)).toBe(1);
+
+        const turn2Message = { kind: 'state.update', from: 'sender-ws', to, status: 'working' };
+        const turn2First = await doRequest('POST', '/messages/direct', {
+          from: 'sender-ws', to, codec: 'auto', canonicalMessage: turn2Message, idempotencyKey: 'turn2-key'
+        });
+        expect(turn2First.status).toBe(200);
+        expect(turn2First.data.replayed).toBe(false);
+        expect(server.signalGateTurnCounts.get(to)).toBe(2);
+
+        // Retry turn 2 verbatim (same idempotencyKey): must replay cleanly, not double-advance.
+        const turn2Retry = await doRequest('POST', '/messages/direct', {
+          from: 'sender-ws', to, codec: 'auto', canonicalMessage: turn2Message, idempotencyKey: 'turn2-key'
+        });
+        expect(turn2Retry.status).toBe(200);
+        expect(turn2Retry.data.replayed).toBe(true);
+        expect(server.signalGateTurnCounts.get(to)).toBe(2);
+
+        const turn3 = await doRequest('POST', '/messages/direct', {
+          from: 'sender-ws', to, codec: 'auto',
+          canonicalMessage: { kind: 'state.update', from: 'sender-ws', to, status: 'ready' },
+          idempotencyKey: 'turn3-key'
+        });
+        expect(turn3.status).toBe(200);
+        expect(server.signalGateTurnCounts.get(to)).toBe(3);
+
+        // Now at turn 3 with the shared store active, the NEXT new message should promote to
+        // sprint-blackboard automatically.
+        const turn4 = await doRequest('POST', '/messages/direct', {
+          from: 'sender-ws', to, codec: 'auto',
+          canonicalMessage: { kind: 'state.update', from: 'sender-ws', to, status: 'final' }
+        });
+        expect(server.offlineQueues.get(to).pop().profile).toBe('sprint-blackboard');
+      });
+
+      test('A-Gate #1: idempotent retry of profile:"audit-slice" is replay-safe -- zero double-ingestion into the HubGraphCompiler', async () => {
+        const to = 'codec-target';
+        const canonicalMessage = {
+          id: 'ret-1', kind: 'state.update', from: 'Medusa-Lane-A', to,
+          changes: [{ type: 'api', api: 'foo', note: 'first touch' }]
+        };
+
+        const first = await doRequest('POST', '/messages/direct', {
+          from: 'Medusa-Lane-A', to, profile: 'audit-slice', canonicalMessage, idempotencyKey: 'audit-retry-key'
+        });
+        expect(first.status).toBe(200);
+        expect(server.hubGraphCompilers.get(to).events).toHaveLength(1);
+
+        const retry = await doRequest('POST', '/messages/direct', {
+          from: 'Medusa-Lane-A', to, profile: 'audit-slice', canonicalMessage, idempotencyKey: 'audit-retry-key'
+        });
+        expect(retry.status).toBe(200);
+        expect(retry.data.replayed).toBe(true);
+        expect(server.hubGraphCompilers.get(to).events).toHaveLength(1);
+      });
+
+      test('A-Gate #1: audit-slice rejects a canonicalMessage.to that does not match the request recipient', async () => {
+        const res = await doRequest('POST', '/messages/direct', {
+          from: 'Medusa-Lane-A',
+          to: 'codec-target',
+          profile: 'audit-slice',
+          canonicalMessage: { kind: 'state.update', from: 'Medusa-Lane-A', to: 'codec-target-b' }
+        });
+        expect(res.status).toBe(400);
+        expect(res.data.code).toBe('INVALID_CODEC_ENVELOPE');
+      });
+
+      test('A-Gate #1: signalGateTurnCounts and hubGraphCompilers are keyed by resolved targetId, so an id/name alias shares state', async () => {
+        await doRequest('POST', '/messages/direct', {
+          from: 'sender-ws', to: 'CodecTarget', codec: 'auto',
+          canonicalMessage: { kind: 'task.assign', from: 'sender-ws', to: 'CodecTarget', status: 'open' }
+        });
+        await doRequest('POST', '/messages/direct', {
+          from: 'sender-ws', to: 'codec-target', codec: 'auto',
+          canonicalMessage: { kind: 'task.ack', from: 'sender-ws', to: 'codec-target', status: 'working' }
+        });
+        expect(server.signalGateTurnCounts.get('codec-target')).toBe(2);
+        expect(server.signalGateTurnCounts.has('CodecTarget')).toBe(false);
+      });
+
+      test('A-Gate #2: reasoning-safe advisory propagates into codecEnvelope.metadata.advisory and the HTTP response', async () => {
+        const res = await doRequest('POST', '/messages/direct', {
+          from: 'sender-ws', to: 'codec-target', profile: 'reasoning-safe',
+          canonicalMessage: { kind: 'task.ack', from: 'sender-ws', to: 'codec-target', status: 'working' }
+        });
+        expect(res.status).toBe(200);
+        expect(res.data.advisory).toEqual({ format: 'json', think: false });
+        const delivered = server.offlineQueues.get('codec-target').pop();
+        expect(delivered.codecEnvelope.metadata.advisory).toEqual({ format: 'json', think: false });
+      });
+
+      test('A-Gate #2: a sender-declared reasoningModel:true auto-triggers reasoning-safe via codec:"auto" with no explicit profile', async () => {
+        const res = await doRequest('POST', '/messages/direct', {
+          from: 'sender-ws', to: 'codec-target', codec: 'auto', reasoningModel: true,
+          canonicalMessage: { kind: 'task.ack', from: 'sender-ws', to: 'codec-target', status: 'working' }
+        });
+        expect(res.status).toBe(200);
+        const delivered = server.offlineQueues.get('codec-target').pop();
+        expect(delivered.profile).toBe('reasoning-safe');
+        expect(delivered.codec).toBe('compact-json-v1');
+      });
+
+      test('A-Gate #2: a receiver registered with reasoningModel:true auto-triggers reasoning-safe even without a sender flag', async () => {
+        server.workspaceRegistry.set('reasoning-target', {
+          id: 'reasoning-target',
+          name: 'ReasoningTarget',
+          path: '/projects/reasoning',
+          type: 'medusa',
+          registeredAt: new Date(),
+          lastSeen: new Date(),
+          reasoningModel: true
+        });
+        const res = await doRequest('POST', '/messages/direct', {
+          from: 'sender-ws', to: 'reasoning-target', codec: 'auto',
+          canonicalMessage: { kind: 'task.ack', from: 'sender-ws', to: 'reasoning-target', status: 'working' }
+        });
+        expect(res.status).toBe(200);
+        expect(server.offlineQueues.get('reasoning-target').pop().profile).toBe('reasoning-safe');
+      });
+
+      test('A-Gate #2: canonicalMessage.kind === "audit.conflict" auto-triggers audit-slice via codec:"auto" with no explicit profile', async () => {
+        const res = await doRequest('POST', '/messages/direct', {
+          from: 'Hub', to: 'codec-target', codec: 'auto',
+          canonicalMessage: { kind: 'audit.conflict', from: 'Hub', to: 'codec-target', pr: 1, findings: [] }
+        });
+        expect(res.status).toBe(200);
+        const delivered = server.offlineQueues.get('codec-target').pop();
+        expect(delivered.profile).toBe('audit-slice');
+        expect(delivered.codec).toBe('hub-compiled-graph');
+      });
+
+      test('POST /workspaces/register stores reasoningModel', async () => {
+        const res = await doRequest('POST', '/workspaces/register', {
+          name: 'ReasoningRegTest',
+          path: '/projects/reasoning-reg',
+          reasoningModel: true
+        });
+        expect(res.status).toBe(201);
+        expect(res.data.workspace.reasoningModel).toBe(true);
+      });
     });
   });
 });

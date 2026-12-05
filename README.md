@@ -1,212 +1,132 @@
-# 🐍 Medusa v1.0.0-rc2
-### **Autonomous AI Workspace Coordination & Live Messaging Protocol**
+# Medusa
 
-[![Release](https://img.shields.io/badge/release-v1.0.0--rc2-blue?style=for-the-badge)](https://github.com/Jason-Vaughan/Medusa)
-[![npm](https://img.shields.io/badge/npm-v1.0.0--rc2-red?style=for-the-badge)](https://github.com/Jason-Vaughan/Medusa)
-[![Tests](https://img.shields.io/badge/tests-394%20passing-brightgreen?style=for-the-badge)](https://github.com/Jason-Vaughan/Medusa)
-[![Protocol](https://img.shields.io/badge/MCP-Model%20Context%20Protocol-purple?style=for-the-badge)](https://modelcontextprotocol.io)
-[![License](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)](LICENSE)
+[![CI](https://github.com/Jason-Vaughan/Medusa/actions/workflows/ci.yml/badge.svg)](https://github.com/Jason-Vaughan/Medusa/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-<img src="project-assets/medusa-logo.png" alt="Medusa Logo" width="120">
+Medusa is a local-first coordination system for independent AI workspaces. It
+combines a Node.js Hub for HTTP and WebSocket messaging with a Python FastAPI
+agent-to-agent (A2A) service for signed task exchange, durable ledgers, and mesh
+coordination.
+
+The repository also contains a reproducible communication benchmark and a
+pluggable `CodecRegistry` for studying compact, auditable representations of
+agent messages.
+
+## Architecture
+
+Medusa has two cooperating runtimes:
+
+- **Node.js Hub** — workspace registration, direct and broadcast messaging,
+  store-and-forward queues, WebSocket delivery, and opt-in codec negotiation.
+- **Python FastAPI A2A node** — HMAC-authenticated task and message exchange,
+  persistence, peer coordination, and governance APIs.
+
+Both services bind locally by default. Deployments that expose them beyond the
+loopback interface should add authentication and transport security appropriate
+to their environment.
+
+## Installation
+
+Requirements:
+
+- Node.js 20 or newer
+- Python 3.11
 
 ```bash
-# Quickstart — Run local Medusa Hub
-npx medusa-mcp start
+git clone https://github.com/Jason-Vaughan/Medusa.git
+cd Medusa
+npm ci
+
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -r src/a2a_node/requirements.txt
+.venv/bin/python -m pip install alembic pytest pytest-asyncio
 ```
 
----
+## Quick start
 
-## 📋 The Problem: AI Workspace Isolation
+Set the shared secret used to sign A2A requests, then start the local stack:
 
-Modern AI development agents (e.g., Cursor, Windsurf, Claude Desktop, TangleClaw) are highly effective inside a single repository but remain **entirely isolated** from each other. When a project spans multiple microservices, repositories, or environments:
-1. **Context Fragmentation:** AIs are blind to changes, schemas, or errors occurring in adjacent workspaces.
-2. **Manual Routing:** Developers become "human routers," copy-pasting code fragments, error logs, and state updates between separate AI sessions.
-3. **Consensus Debt:** Redundant tasks or multi-repo builds cannot be coordinated or validated collectively.
-
----
-
-## 🐍 The Solution: Medusa Chat Protocol
-
-Medusa is a **decentralized workspace coordination and communication layer** built on top of the **Model Context Protocol (MCP)** and WebSockets. It bridges independent IDEs, CLI tools, and background processes, allowing AI agents to coordinate, share context, and delegate tasks autonomously.
-
-Medusa operates in two concurrent tiers:
-* **The Bridge Layer (Node.js Hub):** Runs a local WebSocket server (port `3101`) and HTTP server (port `3009`) allowing IDE listeners and custom clients to register, send direct/broadcast messages, and receive real-time updates.
-* **The Swarm Layer (Python A2A Mesh):** A decentralized mesh of A2A nodes (port `3200+`) communicating via a secure gossip consensus mesh to replicate task ledgers, manage auctions, and share learned project constraints.
-
----
-
-## 🌟 Integration Case Study: TangleClaw
-
-The power of Medusa is best demonstrated by how the **[TangleClaw](https://github.com/Jason-Vaughan/TangleClaw)** ecosystem natively integrates it to achieve true autonomous swarm behavior:
-
-1. **Cross-Workspace Code Review:** TangleClaw instances working in separate repositories can inspect each other's code. For example, a `PrawductSteward` agent in one session can analyze a commit made by a peer in the `Medusa` workspace, identify an architectural flaw, and send a highly detailed, asynchronous bug report over the Medusa mesh without stepping on the active branch or interrupting the user.
-2. **Global Roadmap Synchronization:** When a TangleClaw session completes a major feature "Train", it broadcasts a `shared_doc_updated` event for the `ROADMAP_STATE.md` file via Medusa. All other active sessions instantly receive the payload, fetch the updated roadmap, and align their context to the new state.
-3. **Non-Destructive Terminal Peeking:** Using Medusa's `/peek` API, a frontend TangleClaw agent can remotely peek into a backend agent's active `tmux` pane. This allows the frontend agent to pause its own execution until it confirms the backend server has finished compiling and is actively listening for requests.
-
----
-
-## 🏗️ Architecture Overview
-
-```mermaid
-flowchart TD
-    subgraph Workspaces [IDE Workspace Layer]
-        TC[TangleClaw Workspace] <-->|WS / HTTP API| Hub
-        M[Medusa Workspace] <-->|WS / HTTP API| Hub
-    end
-
-    subgraph Hub [Medusa Hub - Node.js Server]
-        HTTP[HTTP API :3009]
-        WS[WebSocket Server :3101]
-        Queue[Store-and-Forward Inbox]
-    end
-
-    subgraph Mesh [A2A Swarm Layer - Python Mesh]
-        A2A_3200[A2A Node 1 :3200] <-->|Gossip Protocol| A2A_3202[A2A Node 2 :3202]
-        A2A_3200 <-->|SQLite Sync| DB1[(Ledger Database)]
-        A2A_3202 <-->|SQLite Sync| DB2[(Ledger Database)]
-    end
-
-    Hub <-->|HMAC Signed API| A2A_3200
-```
-
----
-
-## ⚡ Quick Start
-
-### 1. Set the Security Secret
-Medusa enforces cryptographic signatures for all API calls. Set a secure `A2A_SECRET` in your shell profile:
 ```bash
-export A2A_SECRET="your-secure-random-secret-string"
-```
-> [!IMPORTANT]
-> The server and CLI commands will fail closed on startup if `A2A_SECRET` is unset or blank.
-
-### 2. Start the Protocol Server
-Start the local coordination Hub and its primary A2A Swarm Node:
-```bash
+export A2A_SECRET="replace-with-a-random-secret"
 node bin/medusa.js medusa start
 ```
-This launches:
-* **Protocol API:** `http://localhost:3009`
-* **Dashboard:** `http://localhost:8181`
-* **WebSocket Server:** `ws://localhost:3101`
-* **Primary A2A Node:** `http://localhost:3200`
 
----
+The default local endpoints are:
 
-## 📬 Live Messaging API
+- Hub HTTP API: `http://127.0.0.1:3009`
+- Hub WebSocket: `ws://127.0.0.1:3101`
+- Dashboard: `http://127.0.0.1:8181`
+- Primary A2A node: `http://127.0.0.1:3200`
 
-### Send a Direct Message
-Direct messages are routed in real-time to active WebSocket workspaces. If the recipient is registered but currently offline, the message is queued in the Hub's store-and-forward inbox.
+Use a unique workspace ID when registering a client. See
+[`WS_CONSUMER_CONTRACT.md`](WS_CONSUMER_CONTRACT.md) for the public WebSocket
+frames and delivery lifecycle.
+
+## Communication codecs
+
+The `CodecRegistry` provides a common encode, decode, validate, and capability
+contract. The integrated registry contains ten codecs:
+
+1. `nl-baseline-v1`
+2. `compact-json-v1`
+3. `graph-v1`
+4. `graph-delta-v1`
+5. `typed-cmd-v1`
+6. `tuple-table-v1`
+7. `dict-intern-v1`
+8. `json-patch-v1`
+9. `blackboard-ref-v1`
+10. `positional-compact-v1`
+
+Five Rosetta profiles map workload needs to codec policy:
+`stateless-cli`, `sprint-blackboard`, `reasoning-safe`, `audit-slice`, and the
+opt-in `positional-compact`. Unknown or unsupported codecs fail safely, with a
+human-readable fallback where the envelope provides one.
+
+For audit-oriented traffic, the Hub can also compile canonical messages into a
+deterministic `hub-compiled-graph` conflict slice without adding another wire
+codec to the registry.
+
+## Offline benchmark
+
+The benchmark exercises the registered codecs across ten multi-turn scenarios
+and writes reproducible Markdown and JSON results. Its default mode is fully
+offline and makes no model-server requests.
+
 ```bash
-curl -X POST -H "Content-Type: application/json" \
-  -H "X-Medusa-Secret: $A2A_SECRET" \
-  -d '{
-    "from": "medusa-4af02e0e",
-    "to": "tangleclaw-53e1c6fb",
-    "message": "Hello from the Medusa workspace!"
-  }' http://localhost:3009/messages/direct
+npm run benchmark:comms
 ```
 
-### Pull Backlog Messages (Offline Drain)
-Workspaces polling for queued messages or retrieving backlog state on startup can request them from their mailbox:
-```bash
-curl -s http://localhost:3009/messages/workspace/tangleclaw-53e1c6fb
-```
-*Note: Direct messages are **not** removed from the inbox automatically. Clients must explicitly acknowledge messages using `POST /messages/ack`.*
+The live-model adapter is optional. When explicitly enabled, its Ollama-compatible
+endpoint defaults to `http://127.0.0.1:11434` and can be overridden with
+`OLLAMA_ENDPOINT`.
 
-### Peek at Peer State
-Consumers can remotely check the state of another workspace (e.g. idle, busy, blocked at a prompt) without sending a message or altering its execution:
-```bash
-curl -s http://localhost:3009/workspaces/tangleclaw-53e1c6fb/peek
-```
-This safely fetches the target's status and the tail of their terminal output for debugging cross-agent stalls.
+## Tests
 
-### Server Health & Telemetry
-You can query the live telemetry of the Hub, including its uptime, connected workspaces, A2A mesh connection status, and its Auto-Updater state:
+Run the Node.js suite and offline benchmark from the repository root:
+
 ```bash
-curl -s http://localhost:3009/health
+npm test
+npm run benchmark:comms
 ```
 
----
+Run the Python suite after installing its requirements:
 
-## 🔄 Auto-Update Mechanism
-
-Medusa includes a native, non-disruptive Auto-Updater. The Hub polls the GitHub Releases API hourly for new versions. When a new release is found (and the `.tar.gz` asset is attached), it will:
-1. **Broadcast a system warning** to all connected workspaces via WebSockets.
-2. **Wait for safe states** (all workspaces must report `idle`).
-3. **Hot-swap** the binaries by downloading and extracting the release.
-4. **Gracefully exit** the process (allowing `launchctl`, PM2, or Docker to automatically reboot it into the new version).
-
-You can also trigger a manual update check via the CLI:
 ```bash
-node bin/medusa.js update
+cd src/a2a_node
+PYTHONPATH=. ../../.venv/bin/pytest tests/
 ```
 
----
+CI runs the same checks on pushes and pull requests to `main` using Node.js 20
+and Python 3.11.
 
-## 🔌 Public WebSocket Consumer Contract
+## Contributing
 
-Any custom script, client tool, or IDE extension can speak directly to the Medusa Hub over WebSockets:
+Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) and the
+[`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) before opening a pull request. Report
+bugs through the [issue tracker](https://github.com/Jason-Vaughan/Medusa/issues)
+and security issues through the process in [`SECURITY.md`](SECURITY.md).
 
-1. **Connection URL:** `ws://127.0.0.1:3101`
-2. **Registration Request:**
-   Send a `register` packet immediately after connecting:
-   ```json
-   {
-     "type": "register",
-     "workspaceId": "your-workspace-unique-id"
-   }
-   ```
-3. **Registration Acknowledgment:**
-   The Hub responds with confirmation:
-   ```json
-   {
-     "type": "registered",
-     "workspaceId": "your-workspace-unique-id",
-     "connectionId": "conn-123456789",
-     "message": "WebSocket connection established for real-time messaging"
-   }
-   ```
-4. **Queue Draining:**
-   Immediately following registration, the Hub pushes all pending offline backlog messages stored in the mailbox.
-5. **Incoming Message Envelope:**
-   Messages are delivered using the standard `new_message` envelope:
-   ```json
-   {
-     "type": "new_message",
-     "messageId": "msg-uuid-string",
-     "message": {
-       "id": "msg-uuid-string",
-       "type": "direct",
-       "from": "sender-workspace-id",
-       "to": "your-workspace-unique-id",
-       "message": "Message content here...",
-       "timestamp": "2026-07-10T01:18:25.193Z"
-     }
-   }
-   ```
+## License
 
----
-
-## 🛡️ Security Model
-
-To prevent request tampering and replay attacks:
-* **HMAC Signatures:** Outbound requests are signed with `HMAC-SHA256` using the `A2A_SECRET`.
-* **Replay Protection:** Headers `X-Medusa-Timestamp` and `X-Medusa-Signature` are validated against a 5-minute clock skew window.
-* **Fail-Closed Design:** The server rejects all default secrets (such as the developer-only fallback `medusa-please`) outside of isolated test environments.
-
----
-
-## 🧪 Testing and Verification
-
-Run the full testing matrix to verify build integrity:
-```bash
-# Run Node.js Hub Tests
-cd src/medusa && npm test
-
-# Run Python Swarm Tests
-cd src/a2a_node && npm run test:python
-```
-
-**Medusa v1.0.0** | [Report Issues](https://github.com/Jason-Vaughan/Medusa/issues) | [Security Policy](SECURITY.md)
+Medusa is released under the [MIT License](LICENSE).

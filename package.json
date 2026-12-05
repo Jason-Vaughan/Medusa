@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node src/index.js",
     "test": "jest --passWithNoTests",
+    "benchmark:comms": "node benchmarks/agent-communication/run-benchmark.js",
     "test:evidence": "mkdir -p .tmp && jest --json --outputFile=.tmp/test-results.json --coverage --coverageReporters=json-summary && node scripts/build-evidence.js",
     "test:mutation": "stryker run",
     "test:phase3": "npm run test:mutation && npm run test:evidence",

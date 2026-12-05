@@ -23,6 +23,64 @@ const packagePath = path.join(__dirname, '../../package.json');
 const packageJson = require(packagePath);
 const MEDUSA_VERSION = packageJson.version;
 
+/**
+ * Resolves the Hub's startup commit SHA via `git rev-parse HEAD`, falling back to the
+ * MEDUSA_GIT_SHA environment variable or `"unknown"` when git is unavailable (e.g. a
+ * non-git install, a sandboxed CI runner, or a detached/shallow checkout without history).
+ * @returns {string}
+ */
+function resolveGitSha() {
+  try {
+    const { execSync } = require('child_process');
+    return execSync('git rev-parse HEAD', {
+      cwd: path.join(__dirname, '../..'),
+      stdio: ['ignore', 'pipe', 'ignore']
+    }).toString().trim();
+  } catch (_error) {
+    return process.env.MEDUSA_GIT_SHA || 'unknown';
+  }
+}
+
+const MEDUSA_GIT_SHA = resolveGitSha();
+
+// Capability manifest advertised on GET /version, GET /health, and the WS registration
+// handshake (Issue #70). Extend this list as new Hub-wide capabilities ship.
+const HUB_CAPABILITIES = [
+  'durable-send-idempotency-v1',
+  'iso8601-heartbeat-v1',
+  'version-manifest-v1',
+  'experimental-codecs-v1',
+  'experimental-codec-envelope-v1',
+  'signal-gate-v1'
+];
+
+const { CodecRegistry, validateCanonicalMessage, SharedGraphStore } = require('./experiments/codecs/CodecRegistry');
+const { TupleTableCodec } = require('./experiments/codecs/TupleTableCodec');
+const { DictionaryInternCodec, SharedSymbolTable } = require('./experiments/codecs/DictionaryInternCodec');
+const { JsonPatchDeltaCodec, FlatStateRegister } = require('./experiments/codecs/JsonPatchDeltaCodec');
+const { BlackboardRefCodec, BlackboardStore } = require('./experiments/codecs/BlackboardRefCodec');
+const { SignalGateRouter } = require('./experiments/codecs/SignalGateRouter');
+const { HubGraphCompiler } = require('./experiments/codecs/HubGraphCompiler');
+
+/**
+ * Builds a `CodecRegistry` pre-loaded with all 10 experimental communication codecs — the 6
+ * registered by `CodecRegistry`'s own default constructor (including `PositionalCompactCodec`),
+ * plus `TupleTableCodec`, `DictionaryInternCodec`, `JsonPatchDeltaCodec`, and `BlackboardRefCodec`
+ * — without modifying `CodecRegistry.js` itself, so the opt-in Hub codec envelope (Issue #76)
+ * can offer every benchmarked codec immediately.
+ * @returns {CodecRegistry}
+ */
+function createHubCodecRegistry() {
+  const registry = new CodecRegistry();
+  const extraCodecs = [new TupleTableCodec(), new DictionaryInternCodec(), new JsonPatchDeltaCodec(), new BlackboardRefCodec()];
+  for (const codec of extraCodecs) {
+    if (!registry.get(codec.capabilities().id)) {
+      registry.register(codec);
+    }
+  }
+  return registry;
+}
+
 // Medusa Event Bus for real-time coordination
 class MedusaEventBus extends EventEmitter {
   constructor() {
@@ -89,6 +147,21 @@ class MedusaServer {
     this.processLock = null;
     this.loops = new Map();
     this.updateManager = new UpdateManager(this);
+
+    // Hub version/capability manifest state (Issue #70)
+    this.previousKnownVersion = null;
+    this.previousKnownGitSha = null;
+    this.previousKnownCapabilities = null;
+    this.pendingVersionTransition = null;
+
+    // Opt-in experimental codec negotiation (Issue #76)
+    this.codecRegistry = createHubCodecRegistry();
+
+    // 5-Profile Rosetta Signal Gate (Issue #85): consulted only when a caller opts in via
+    // `profile` or `codec: "auto"` on POST /messages/direct.
+    this.signalGateRouter = new SignalGateRouter();
+    this.hubGraphCompilers = new Map(); // recipient (data.to, raw) -> HubGraphCompiler
+    this.signalGateTurnCounts = new Map(); // recipient (data.to, raw) -> turns seen by the gate
   }
 
   /**
@@ -570,6 +643,9 @@ class MedusaServer {
       }
 
       this.spawnApprovalCount = parsed.spawnApprovalCount || 0;
+      this.previousKnownVersion = typeof parsed.lastKnownVersion === 'string' ? parsed.lastKnownVersion : null;
+      this.previousKnownGitSha = typeof parsed.lastKnownGitSha === 'string' ? parsed.lastKnownGitSha : null;
+      this.previousKnownCapabilities = Array.isArray(parsed.lastKnownCapabilities) ? parsed.lastKnownCapabilities : null;
 
       if (parsed.offlineQueues && typeof parsed.offlineQueues === 'object') {
         for (const [workspaceId, messages] of Object.entries(parsed.offlineQueues)) {
@@ -613,7 +689,10 @@ class MedusaServer {
         workspaces: Object.fromEntries(this.workspaceRegistry),
         spawnApprovalCount: this.spawnApprovalCount,
         offlineQueues: Object.fromEntries(this.offlineQueues),
-        idempotencyRecords: Object.fromEntries(this.idempotencyRecords)
+        idempotencyRecords: Object.fromEntries(this.idempotencyRecords),
+        lastKnownVersion: MEDUSA_VERSION,
+        lastKnownGitSha: MEDUSA_GIT_SHA,
+        lastKnownCapabilities: HUB_CAPABILITIES
       };
       
       await fs.mkdir(path.dirname(this.workspaceRegistryFile), { recursive: true });
@@ -651,6 +730,110 @@ class MedusaServer {
   }
 
   /**
+   * Compares the version, commit SHA, and capability manifest persisted on a prior run (loaded
+   * from the registry file into `this.previousKnown*`) against what this process is actually
+   * running, so a Hub restart onto a newer commit, version, or capability set can be detected and
+   * announced to reconnecting subscribers (Issue #70).
+   * @returns {{ changed: boolean, previousVersion: string|null, previousGitSha: string|null, previousCapabilities: string[]|null }}
+   */
+  detectVersionTransition() {
+    const previousVersion = this.previousKnownVersion || null;
+    const previousGitSha = this.previousKnownGitSha || null;
+    const previousCapabilities = this.previousKnownCapabilities || null;
+
+    const versionChanged = previousVersion !== null && previousVersion !== MEDUSA_VERSION;
+    const gitShaChanged = previousGitSha !== null && previousGitSha !== MEDUSA_GIT_SHA;
+    const capabilitiesChanged =
+      previousCapabilities !== null && JSON.stringify(previousCapabilities) !== JSON.stringify(HUB_CAPABILITIES);
+
+    return {
+      changed: versionChanged || gitShaChanged || capabilitiesChanged,
+      previousVersion,
+      previousGitSha,
+      previousCapabilities
+    };
+  }
+
+  /**
+   * Binds a stateful codec store/register/table to the recipient (`canonicalMessage.to`) it was
+   * first used for, and throws if it is later reused for a DIFFERENT recipient. A stateful
+   * codec's evolving state (the flat register's last message, the graph's nodes/edges, the
+   * interned symbol table) is only ever meant to be shared between one sender and one specific
+   * recipient; reusing the same store across recipients would leak one recipient's message
+   * content into the `metadata` snapshot of an envelope addressed to a different recipient
+   * (Issue #76 R-Gate Round 4).
+   * @param {object} store - The stateful store/register/table instance to bind.
+   * @param {object} canonicalMessage - The message about to be encoded against `store`.
+   * @throws {Error} With a `CROSS_RECIPIENT_CONTEXT_REUSE:`-prefixed message on a recipient mismatch.
+   */
+  static bindStoreToRecipient(store, canonicalMessage) {
+    const recipient = canonicalMessage && canonicalMessage.to;
+    if (store._boundRecipient === undefined) {
+      store._boundRecipient = recipient;
+    } else if (store._boundRecipient !== recipient) {
+      throw new Error(
+        `CROSS_RECIPIENT_CONTEXT_REUSE: Stateful codec context is bound to recipient "${store._boundRecipient}" and cannot be reused for "${recipient}"`
+      );
+    }
+  }
+
+  /**
+   * Computes a capability-array delta between a previous and current capability manifest.
+   * Capabilities are flat identifier strings with no associated value, so there is no notion of
+   * one being "changed" independent of being added or removed; `changed` is always empty and
+   * exists only so the frame shape matches a general add/remove/change delta.
+   * @param {string[]|null} previousCapabilities - Capability list from a prior run, or `null` if unknown.
+   * @param {string[]} currentCapabilities - Capability list this process is running.
+   * @returns {{ added: string[], removed: string[], changed: string[] }}
+   */
+  static computeCapabilityDelta(previousCapabilities, currentCapabilities) {
+    const prev = new Set(Array.isArray(previousCapabilities) ? previousCapabilities : []);
+    const curr = new Set(Array.isArray(currentCapabilities) ? currentCapabilities : []);
+    return {
+      added: [...curr].filter((cap) => !prev.has(cap)),
+      removed: [...prev].filter((cap) => !curr.has(cap)),
+      changed: []
+    };
+  }
+
+  /**
+   * Builds the `hub.version_updated` broadcast frame announcing the running Hub's version,
+   * commit SHA, and capability manifest, including the capability delta versus whatever manifest
+   * was previously known.
+   * @param {{ previousVersion?: string|null, previousGitSha?: string|null, previousCapabilities?: string[]|null }} [previous={}] - What this Hub is transitioning from.
+   * @returns {{ type: string, version: string, gitSha: string, previousVersion: string|null, previousGitSha: string|null, capabilities: string[], previousCapabilities: string[]|null, capabilityDelta: { added: string[], removed: string[], changed: string[] }, timestamp: string }}
+   */
+  buildVersionUpdatedFrame(previous = {}) {
+    const { previousVersion = null, previousGitSha = null, previousCapabilities = null } = previous;
+    return {
+      type: 'hub.version_updated',
+      version: MEDUSA_VERSION,
+      gitSha: MEDUSA_GIT_SHA,
+      previousVersion,
+      previousGitSha,
+      capabilities: HUB_CAPABILITIES,
+      previousCapabilities,
+      capabilityDelta: MedusaServer.computeCapabilityDelta(previousCapabilities, HUB_CAPABILITIES),
+      timestamp: new Date().toISOString()
+    };
+  }
+
+  /**
+   * Sends a JSON frame to every open WebSocket connection across all registered workspaces.
+   * @param {object} frame - JSON-serializable frame to broadcast.
+   */
+  broadcastToAllClients(frame) {
+    const payload = JSON.stringify(frame);
+    for (const connections of this.wsClients.values()) {
+      for (const ws of connections.values()) {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(payload);
+        }
+      }
+    }
+  }
+
+  /**
    * Extracts and validates an optional caller-supplied send idempotency key from HTTP headers or body.
    * @param {http.IncomingMessage} req - Incoming HTTP request
    * @param {object} data - Parsed JSON request body
@@ -683,13 +866,28 @@ class MedusaServer {
   }
 
   /**
-   * Checks whether a send request matches the recipient and payload of an existing idempotency record.
+   * Checks whether a send request matches the recipient and payload of an existing idempotency
+   * record. `message` may be omitted when `codecEnvelope` or `canonicalMessage` was supplied
+   * instead (Issue #76), so payload equality compares `message`, `codec`, `codecEnvelope`, and
+   * `canonicalMessage` together rather than requiring `message` alone.
+   *
+   * A Signal Gate request (`data.requestedProfile` set, or `data.requestedCodec === 'auto'` —
+   * captured BEFORE `previewSignalGateCodec()` overwrites `data.profile`/`data.codec`) is instead
+   * matched on the caller's raw, stable request shape (`requestedProfile`/`requestedCodec` +
+   * `canonicalMessage`), never on the Hub-resolved `codec`/`codecEnvelope`: those are a volatile
+   * function of mutable server state (turn counters, a `HubGraphCompiler`'s event history) and
+   * can legitimately differ between the original acceptance and a later retry's read-only
+   * preview, even for the exact same logical request (Architect A-Gate Finding #1, PR #86).
+   *
    * @param {object} record - Stored idempotency record
    * @param {object} data - Incoming direct message request body
-   * @returns {boolean} True when recipient, sender (if provided), and payload are identical
+   * @returns {boolean} True when recipient, sender (if provided), and full payload are identical
    */
   matchesIdempotencyRecord(record, data = {}) {
-    if (!record || !data || typeof data.to !== 'string' || typeof data.message !== 'string') {
+    const normalizeString = (value) => (typeof value === 'string' ? value : null);
+    const hasPayload = typeof data.message === 'string' || Boolean(data.codecEnvelope) || Boolean(data.canonicalMessage);
+
+    if (!record || !data || typeof data.to !== 'string' || !hasPayload) {
       return false;
     }
 
@@ -705,9 +903,159 @@ class MedusaServer {
       : (data.to === record.targetId || (record.to && data.to.toLowerCase() === String(record.to).toLowerCase()));
 
     const senderMatches = (data.from || null) === (record.from || null);
-    const payloadMatches = data.message === record.message;
+    const canonicalMessageMatches =
+      JSON.stringify(data.canonicalMessage !== undefined ? data.canonicalMessage : null) ===
+      JSON.stringify(record.canonicalMessage !== undefined ? record.canonicalMessage : null);
 
-    return Boolean(recipientMatches && senderMatches && payloadMatches);
+    const requestedProfile = data.requestedProfile !== undefined ? data.requestedProfile : null;
+    const requestedCodec = data.requestedCodec !== undefined ? data.requestedCodec : null;
+    const signalGateActive = requestedProfile !== null || requestedCodec === 'auto';
+
+    if (signalGateActive) {
+      const requestedProfileMatches = requestedProfile === (record.requestedProfile || null);
+      const requestedCodecMatches = requestedCodec === (record.requestedCodec || null);
+      return Boolean(recipientMatches && senderMatches && canonicalMessageMatches && requestedProfileMatches && requestedCodecMatches);
+    }
+
+    const messageMatches = normalizeString(data.message) === normalizeString(record.message);
+    const dataCodec = data.codec || (data.codecEnvelope && data.codecEnvelope.codec) || null;
+    const codecMatches = dataCodec === (record.codec || null);
+    const codecEnvelopeMatches = JSON.stringify(data.codecEnvelope || null) === JSON.stringify(record.codecEnvelope || null);
+    const profileMatches = (data.profile || null) === (record.profile || null);
+
+    return Boolean(
+      recipientMatches &&
+      senderMatches &&
+      messageMatches &&
+      codecMatches &&
+      codecEnvelopeMatches &&
+      canonicalMessageMatches &&
+      profileMatches
+    );
+  }
+
+  /**
+   * Resolves `data.profile` / `codec: "auto"` on `POST /messages/direct` via the 5-Profile
+   * Rosetta Signal Gate (Issue #85) — **read-only**: it never mutates `signalGateTurnCounts` or
+   * a stored `HubGraphCompiler` (Architect A-Gate Finding #1 on PR #86). A request later rejected
+   * by an idempotency replay/conflict check or a recipient/validation check must never have
+   * already advanced the turn counter or ingested into the graph; only `commitSignalGateCodec()`
+   * — called once a request has cleared every such check — makes either durable. A request
+   * naming neither `profile` nor `codec: "auto"` is untouched here — `{ active: false }` —
+   * leaving the Hub's pre-existing codec/plain-text paths as the default.
+   *
+   * `audit-slice` is resolved all the way to a ready-to-send envelope here, built from a
+   * disposable **clone** of this recipient's `HubGraphCompiler` (ingesting `data.canonicalMessage`
+   * into the clone only, when present) — so the preview is byte-identical to what
+   * `commitSignalGateCodec()` later makes durable, without yet making it durable. Every other
+   * profile only resolves to a `codecId`, left for the existing codec-negotiation pipeline below
+   * to encode and validate exactly as it already does for an explicit `codec`.
+   *
+   * `signalGateTurnCounts` / `hubGraphCompilers` are keyed by the canonical resolved `targetId`
+   * (falling back to raw `data.to` only when it cannot be resolved), so an id and its
+   * human-readable name alias share the same turn count and graph rather than silently forking.
+   *
+   * @param {object} data - Parsed `POST /messages/direct` request body.
+   * @returns {{ active: boolean, profileResult?: object, codecId?: string, envelope?: object, recipientKey?: string, error?: { status: number, code: string, message: string } }}
+   */
+  previewSignalGateCodec(data) {
+    const wantsSignalGate = data.profile !== undefined || data.codec === 'auto';
+    if (!wantsSignalGate) {
+      return { active: false };
+    }
+
+    let targetId = null;
+    try {
+      targetId = this.resolveWorkspaceId(data.to);
+    } catch (_err) {
+      targetId = null;
+    }
+    const recipientKey = targetId || data.to;
+    const targetWorkspace = targetId ? this.workspaceRegistry.get(targetId) : null;
+    const receiverPositionalOptIn = Boolean(targetWorkspace && targetWorkspace.positionalOptIn);
+    const receiverReasoningModel = Boolean(targetWorkspace && targetWorkspace.reasoningModel);
+
+    const turnCount = this.signalGateTurnCounts.get(recipientKey) || 0;
+    const profileResult = this.signalGateRouter.resolve({
+      profile: data.profile,
+      turnCount,
+      sharedStoreActive: turnCount > 0,
+      positionalOptIn: Boolean(data.positionalOptIn) && receiverPositionalOptIn,
+      receiverSupportsCodecs: data.receiverSupportsCodecs !== false,
+      reasoningModel: Boolean(data.reasoningModel) || receiverReasoningModel,
+      canonicalMessageKind: data.canonicalMessage && data.canonicalMessage.kind
+    });
+
+    if (profileResult.codecId !== 'hub-compiled-graph') {
+      return { active: true, profileResult, codecId: profileResult.codecId, recipientKey };
+    }
+
+    if (data.canonicalMessage && !this.recipientsMatch(data.to, data.canonicalMessage.to)) {
+      return {
+        active: true,
+        profileResult,
+        recipientKey,
+        error: {
+          status: 400,
+          code: 'INVALID_CODEC_ENVELOPE',
+          message: `canonicalMessage.to ("${data.canonicalMessage.to}") does not match the request's recipient ("${data.to}")`
+        }
+      };
+    }
+
+    const existingCompiler = this.hubGraphCompilers.get(recipientKey);
+    const previewCompiler = existingCompiler ? existingCompiler.clone() : new HubGraphCompiler();
+    if (data.canonicalMessage) {
+      previewCompiler.ingest(data.canonicalMessage, { recipient: recipientKey });
+    }
+
+    const slice = previewCompiler.compileConflictSlice(data.auditTarget || {});
+    const envelopeFields = {
+      from: data.from,
+      to: data.to,
+      pr: data.canonicalMessage && data.canonicalMessage.pr,
+      headRefOid: data.canonicalMessage && data.canonicalMessage.headRefOid
+    };
+    const wireText = previewCompiler.renderWireAlert(slice, envelopeFields);
+    const canonicalAlert = previewCompiler.toCanonicalMessage(slice, envelopeFields);
+
+    return {
+      active: true,
+      profileResult,
+      recipientKey,
+      envelope: {
+        codec: 'hub-compiled-graph',
+        schemaVersion: '1.0.0',
+        payload: wireText,
+        wireText,
+        humanAuditText: canonicalAlert.summary,
+        metadata: { profile: profileResult.profile, hops: slice.hops }
+      }
+    };
+  }
+
+  /**
+   * Makes a `previewSignalGateCodec()` resolution durable. Call this ONLY once a request has
+   * cleared every idempotency-replay and recipient/validation check and is genuinely being
+   * accepted (Architect A-Gate Finding #1 on PR #86) — never earlier, or a retried/rejected
+   * request would double-advance the turn counter or double-ingest into the graph.
+   *
+   * @param {object} data - Parsed `POST /messages/direct` request body.
+   * @param {{ active: boolean, profileResult?: object, recipientKey?: string }} resolution - Result of `previewSignalGateCodec(data)`.
+   */
+  commitSignalGateCodec(data, resolution) {
+    if (!resolution || !resolution.active) return;
+
+    const recipientKey = resolution.recipientKey;
+    this.signalGateTurnCounts.set(recipientKey, (this.signalGateTurnCounts.get(recipientKey) || 0) + 1);
+
+    if (resolution.profileResult.codecId !== 'hub-compiled-graph') return;
+    if (!this.hubGraphCompilers.has(recipientKey)) {
+      this.hubGraphCompilers.set(recipientKey, new HubGraphCompiler());
+    }
+    if (data.canonicalMessage) {
+      this.hubGraphCompilers.get(recipientKey).ingest(data.canonicalMessage, { recipient: recipientKey });
+    }
   }
 
   /**
@@ -746,6 +1094,297 @@ class MedusaServer {
       deliveredAt: record.deliveredAt || null,
       ackedAt: record.ackedAt || null
     };
+  }
+
+  /**
+   * Builds a decode context for `codecEnvelope.codec`, hydrating any snapshot the encoder
+   * attached to `codecEnvelope.metadata` so a stateful codec's envelope can be decoded standalone
+   * by a recipient that was never part of the original encoding session — including a Turn 2+
+   * envelope whose delta assumes a base state the recipient never saw directly (Issue #76 R-Gate
+   * Round 2 & Round 3):
+   * - `blackboard-ref-v1`: its wire payload carries only `@art:` pointers, never the referenced
+   *   heavy-field values, so those values travel in `metadata.blackboardArtifacts`. Each entry is
+   *   re-hashed via `store.put(value)` rather than trusted at face value — a forged `(hash, value)`
+   *   pair is never stored under the hash it claims, so a pointer referencing it still correctly
+   *   fails as `MISSING_ARTIFACT` instead of resolving to unverified content.
+   * - `json-patch-v1` / `graph-delta-v1`: a Turn 2+ delta's `baseVersion` is > 0, so a fresh
+   *   receiver store would fail `MISSING_BASE_VERSION`. `metadata.patchBaseSnapshot` /
+   *   `graphBaseSnapshot` (captured by the encoder BEFORE its own call mutated the sender's
+   *   store) resyncs a fresh store to that base before decode applies the delta.
+   * - `dict-intern-v1`: a Turn 2+ message may reference symbols interned on an earlier turn and
+   *   omit them from `newSymbols`, so a fresh table would fail `UNRESOLVED_SYMBOL_REF`.
+   *   `metadata.symbolTableSnapshot` (captured by the encoder AFTER its own call, so it reflects
+   *   every symbol known up to and including this turn) resyncs a fresh table before decode.
+   * @param {object} codecEnvelope - Envelope to build a decode context for.
+   * @param {object} [extraContext={}] - Additional context fields to merge in, taking precedence
+   *   over anything hydrated from `codecEnvelope.metadata`.
+   * @returns {object}
+   */
+  buildCodecDecodeContext(codecEnvelope, extraContext = {}) {
+    const context = {};
+    const metadata = (codecEnvelope && codecEnvelope.metadata) || {};
+    const codecId = codecEnvelope && codecEnvelope.codec;
+
+    if (codecId === 'blackboard-ref-v1') {
+      const store = new BlackboardStore();
+      if (Array.isArray(metadata.blackboardArtifacts)) {
+        for (const entry of metadata.blackboardArtifacts) {
+          // Never trust the wire-claimed hash or assume a particular value shape (heavy fields
+          // are often arrays/objects, not just strings) — only require the [hash, value] tuple
+          // shape; store.put() recomputes the real hash from whatever value is actually there.
+          if (Array.isArray(entry) && entry.length === 2 && typeof entry[0] === 'string') {
+            store.put(entry[1]);
+          }
+        }
+      }
+      context.store = store;
+    } else if (codecId === 'json-patch-v1' && metadata.patchBaseSnapshot) {
+      const receiverStore = new FlatStateRegister();
+      receiverStore.importSnapshot(metadata.patchBaseSnapshot);
+      context.receiverStore = receiverStore;
+    } else if (codecId === 'graph-delta-v1' && metadata.graphBaseSnapshot) {
+      const receiverStore = new SharedGraphStore();
+      receiverStore.importSnapshot(metadata.graphBaseSnapshot);
+      context.receiverStore = receiverStore;
+    } else if (codecId === 'dict-intern-v1' && metadata.symbolTableSnapshot) {
+      const receiverTable = new SharedSymbolTable();
+      receiverTable.importSnapshot(metadata.symbolTableSnapshot);
+      context.receiverTable = receiverTable;
+    }
+
+    return { ...context, ...extraContext };
+  }
+
+  /**
+   * Decodes `codecEnvelope` via `this.codecRegistry`, hydrating its decode context from any
+   * snapshot the encoder attached to `codecEnvelope.metadata` (Issue #76 R-Gate Round 2). Always
+   * decodes from `codecEnvelope.wireText` — the actual wire bytes — never from `codecEnvelope`
+   * as a whole object, which would let a codec's object-form `decode()` take its
+   * payload-preferring shortcut and skip validating what was actually transmitted. Any error
+   * thrown while hydrating or decoding a malformed `metadata` snapshot (e.g. a `graphBaseSnapshot`
+   * with a `null` node) is caught and returned as a structured failure, never left to propagate
+   * into an uncaught 500 (Issue #76 R-Gate Round 4).
+   * @param {object} codecEnvelope - Envelope produced by `encode()` / `encodeCanonicalMessageWithCodec()`.
+   * @param {object} [extraContext={}] - Additional context to merge in, taking precedence.
+   * @returns {{ ok: boolean, code?: string, message: object|null, errors: string[], warnings: string[] }}
+   */
+  decodeWithCodec(codecEnvelope, extraContext = {}) {
+    if (!codecEnvelope || typeof codecEnvelope.wireText !== 'string') {
+      return { ok: false, message: null, errors: ['codecEnvelope.wireText must be a string'], warnings: [] };
+    }
+    try {
+      const context = this.buildCodecDecodeContext(codecEnvelope, extraContext);
+      return this.codecRegistry.decode(codecEnvelope.wireText, codecEnvelope.codec, context);
+    } catch (err) {
+      return { ok: false, message: null, errors: [`Malformed codecEnvelope.metadata: ${err.message}`], warnings: [] };
+    }
+  }
+
+  /**
+   * Encodes `canonicalMessage` with `codecId` via `this.codecRegistry` against a fresh,
+   * request-scoped store (the Hub holds no persistent per-pair codec session), capturing
+   * whatever that store needs to make the envelope decodable standalone and attaching it to
+   * `envelope.metadata` (Issue #76 R-Gate Round 2 & Round 3): `blackboardArtifacts` for
+   * `blackboard-ref-v1` (its heavy fields live only in the store, never the wire payload),
+   * `patchBaseSnapshot` / `graphBaseSnapshot` for `json-patch-v1` / `graph-delta-v1` (the
+   * pre-encode, base-version snapshot a receiver resyncs to before applying the delta), and
+   * `symbolTableSnapshot` for `dict-intern-v1` (the post-encode symbol table, so a reused symbol
+   * this message doesn't redefine still resolves). Since this method always starts from a fresh
+   * store, every envelope it produces is already a "Turn 1" by construction — the snapshots are
+   * attached uniformly for consistency with `MedusaClient.encodeWithCodec()`, which a caller CAN
+   * drive multi-turn with a persistent context. Also records `metadata.boundRecipient =
+   * canonicalMessage.to` for every codec (stateful or not), so `validateCodecEnvelope()` has a
+   * codec-independent way to catch an envelope correctly encoded for one recipient but routed to
+   * a different one (Issue #76 R-Gate Round 5).
+   * @param {string} codecId - Registered codec id.
+   * @param {object} canonicalMessage - Canonical semantic message to encode.
+   * @returns {{ ok: boolean, envelope?: object, code?: string, error?: string, usedFallback?: boolean }}
+   */
+  encodeCanonicalMessageWithCodec(codecId, canonicalMessage) {
+    const context = {};
+    let blackboardStore = null;
+    let patchBaseSnapshot = null;
+    let graphBaseSnapshot = null;
+    let symbolTable = null;
+
+    if (codecId === 'blackboard-ref-v1') {
+      blackboardStore = new BlackboardStore();
+      MedusaServer.bindStoreToRecipient(blackboardStore, canonicalMessage);
+      context.store = blackboardStore;
+    } else if (codecId === 'json-patch-v1') {
+      const senderStore = new FlatStateRegister();
+      MedusaServer.bindStoreToRecipient(senderStore, canonicalMessage);
+      patchBaseSnapshot = senderStore.exportSnapshot();
+      context.senderStore = senderStore;
+    } else if (codecId === 'graph-delta-v1') {
+      const senderStore = new SharedGraphStore();
+      MedusaServer.bindStoreToRecipient(senderStore, canonicalMessage);
+      graphBaseSnapshot = senderStore.exportSnapshot();
+      context.senderStore = senderStore;
+    } else if (codecId === 'dict-intern-v1') {
+      symbolTable = new SharedSymbolTable();
+      MedusaServer.bindStoreToRecipient(symbolTable, canonicalMessage);
+      context.senderTable = symbolTable;
+    }
+
+    const result = this.codecRegistry.encode(codecId, canonicalMessage, context);
+    if (!result.ok) {
+      return result;
+    }
+
+    const metadata = { ...result.envelope.metadata, boundRecipient: canonicalMessage && canonicalMessage.to };
+    if (blackboardStore) {
+      metadata.blackboardArtifacts = Array.from(blackboardStore.artifacts.entries());
+    }
+    if (patchBaseSnapshot) {
+      metadata.patchBaseSnapshot = patchBaseSnapshot;
+    }
+    if (graphBaseSnapshot) {
+      metadata.graphBaseSnapshot = graphBaseSnapshot;
+    }
+    if (symbolTable) {
+      metadata.symbolTableSnapshot = symbolTable.exportSnapshot();
+    }
+    result.envelope.metadata = metadata;
+
+    return result;
+  }
+
+  /**
+   * Returns true iff `requestedTo` and `candidateTo` name the same workspace: an exact match, a
+   * case-insensitive match, or (when both resolve to a live workspace) the same resolved
+   * workspace id. Used to compare an HTTP request's routing target against a value embedded in
+   * or bound to a codec envelope, which may be a human-readable name rather than the raw id
+   * (Issue #76 R-Gate Round 5).
+   * @param {string} requestedTo - The request's actual recipient (`data.to`).
+   * @param {string} candidateTo - A recipient value found in or bound to a codec envelope.
+   * @returns {boolean}
+   */
+  recipientsMatch(requestedTo, candidateTo) {
+    if (typeof requestedTo !== 'string' || typeof candidateTo !== 'string') {
+      return false;
+    }
+    if (requestedTo === candidateTo || requestedTo.toLowerCase() === candidateTo.toLowerCase()) {
+      return true;
+    }
+    try {
+      const resolvedRequested = this.resolveWorkspaceId(requestedTo);
+      const resolvedCandidate = this.resolveWorkspaceId(candidateTo);
+      return Boolean(resolvedRequested && resolvedCandidate && resolvedRequested === resolvedCandidate);
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  /**
+   * Validates a caller-supplied `codecEnvelope` for `POST /messages/direct` (Issue #76):
+   * confirms `codecEnvelope.codec` names a codec registered in `this.codecRegistry`, that
+   * `wireText` and `humanAuditText` are non-empty strings, that the wire text actually decodes
+   * into a structurally valid canonical message (for every codec, stateful or not — hydrating
+   * shared-state context from `codecEnvelope.metadata` via `decodeWithCodec()`), and — when the
+   * caller also supplied `payload` — that `payload` agrees with what `wireText` actually decodes
+   * to, so a valid `payload` can never paper over corrupt or mismatched `wireText` (Issue #76
+   * R-Gate Round 2). When `targetRecipient` is given:
+   * - rejects a `patchBaseSnapshot` whose captured state was addressed to a DIFFERENT
+   *   recipient — a defense-in-depth backstop for `MedusaClient`'s own cross-recipient-reuse
+   *   guard (Issue #76 R-Gate Round 4);
+   * - rejects a `metadata.boundRecipient` that disagrees with `targetRecipient`, and (after
+   *   decoding) a decoded `message.to` that disagrees with `targetRecipient` — the general case
+   *   that applies to every codec, not just the stateful ones: an envelope correctly encoded and
+   *   bound for one recipient must never be routed to a different one (Issue #76 R-Gate Round 5).
+   * Any error thrown while decoding or hydrating a malformed `metadata` snapshot is caught and
+   * reported as `INVALID_CODEC_ENVELOPE`, never left to propagate into an uncaught 500.
+   * @param {*} codecEnvelope - Caller-supplied codec envelope.
+   * @param {string} [targetRecipient] - The `to` this envelope is actually being sent to.
+   * @returns {{ ok: boolean, code?: string, error?: string }}
+   */
+  validateCodecEnvelope(codecEnvelope, targetRecipient) {
+    if (!codecEnvelope || typeof codecEnvelope !== 'object') {
+      return { ok: false, code: 'INVALID_CODEC_ENVELOPE', error: 'codecEnvelope must be an object' };
+    }
+
+    const codec = this.codecRegistry.get(codecEnvelope.codec);
+    if (!codec) {
+      return { ok: false, code: 'UNSUPPORTED_CODEC', error: `Unknown or unsupported codec ID: "${codecEnvelope.codec}"` };
+    }
+
+    if (typeof codecEnvelope.wireText !== 'string' || codecEnvelope.wireText.length === 0) {
+      return { ok: false, code: 'INVALID_CODEC_ENVELOPE', error: 'codecEnvelope.wireText must be a non-empty string' };
+    }
+    if (typeof codecEnvelope.humanAuditText !== 'string' || codecEnvelope.humanAuditText.length === 0) {
+      return { ok: false, code: 'INVALID_CODEC_ENVELOPE', error: 'codecEnvelope.humanAuditText must be a non-empty string' };
+    }
+
+    const snapshotState = codecEnvelope.metadata && codecEnvelope.metadata.patchBaseSnapshot &&
+      codecEnvelope.metadata.patchBaseSnapshot.state;
+    if (
+      targetRecipient !== undefined && snapshotState && typeof snapshotState === 'object' &&
+      snapshotState.to !== undefined && !this.recipientsMatch(targetRecipient, snapshotState.to)
+    ) {
+      return { ok: false, code: 'INVALID_CODEC_ENVELOPE', error: 'Cross-recipient stateful snapshot rejected' };
+    }
+
+    const boundRecipient = codecEnvelope.metadata && codecEnvelope.metadata.boundRecipient;
+    if (
+      targetRecipient !== undefined && boundRecipient !== undefined &&
+      !this.recipientsMatch(targetRecipient, boundRecipient)
+    ) {
+      return {
+        ok: false,
+        code: 'INVALID_CODEC_ENVELOPE',
+        error: `codecEnvelope.metadata.boundRecipient ("${boundRecipient}") does not match the request's recipient ("${targetRecipient}")`
+      };
+    }
+
+    const decodedFromWire = this.decodeWithCodec(codecEnvelope);
+    if (!decodedFromWire.ok) {
+      return {
+        ok: false,
+        code: 'INVALID_CODEC_ENVELOPE',
+        error: `codecEnvelope failed to decode: ${(decodedFromWire.errors || []).join('; ') || 'unknown decode error'}`
+      };
+    }
+
+    const semanticCheck = validateCanonicalMessage(decodedFromWire.message);
+    if (!semanticCheck.structuralValid) {
+      return {
+        ok: false,
+        code: 'INVALID_CODEC_ENVELOPE',
+        error: `codecEnvelope decoded to a structurally invalid canonical message: ${semanticCheck.structuralErrors.join('; ')}`
+      };
+    }
+
+    if (
+      targetRecipient !== undefined &&
+      !this.recipientsMatch(targetRecipient, decodedFromWire.message.to)
+    ) {
+      return {
+        ok: false,
+        code: 'INVALID_CODEC_ENVELOPE',
+        error: `codecEnvelope's decoded message.to ("${decodedFromWire.message.to}") does not match the request's recipient ("${targetRecipient}")`
+      };
+    }
+
+    if (codecEnvelope.payload !== undefined) {
+      let decodedFromPayload;
+      try {
+        decodedFromPayload = codec.decode(
+          { codec: codecEnvelope.codec, payload: codecEnvelope.payload, wireText: codecEnvelope.wireText },
+          this.buildCodecDecodeContext(codecEnvelope)
+        );
+      } catch (err) {
+        return { ok: false, code: 'INVALID_CODEC_ENVELOPE', error: `Malformed codecEnvelope.metadata: ${err.message}` };
+      }
+      if (!decodedFromPayload.ok || JSON.stringify(decodedFromWire.message) !== JSON.stringify(decodedFromPayload.message)) {
+        return {
+          ok: false,
+          code: 'INVALID_CODEC_ENVELOPE',
+          error: 'codecEnvelope.payload does not match decoded wireText'
+        };
+      }
+    }
+
+    return { ok: true };
   }
 
   /**
@@ -804,13 +1443,18 @@ class MedusaServer {
           const a2aHealth = await this.callA2A('GET', '/a2a/gossip/sync');
           const peers = await this.callA2A('GET', '/a2a/gossip/peers');
           const messages = await this.callA2A('GET', '/a2a/messages');
-          
+
           res.statusCode = 200;
           res.setHeader('Content-Type', 'application/json');
           res.end(JSON.stringify({
             status: 'hissing',
             protocol: 'Medusa-A2A Bridge',
             version: MEDUSA_VERSION,
+            gitSha: MEDUSA_GIT_SHA,
+            startedAt: this.serverMetadata.startedAt,
+            capabilities: HUB_CAPABILITIES,
+            supportedCodecs: this.codecRegistry.listCapabilities().map((cap) => cap.id),
+            signalGateProfiles: this.signalGateRouter.listProfiles(),
             workspaces: Array.isArray(peers.data) ? peers.data.length : 0,
             messages: Array.isArray(messages.data) ? messages.data.length : 0,
             uptime: process.uptime(),
@@ -821,6 +1465,21 @@ class MedusaServer {
           res.statusCode = 200;
           res.end(JSON.stringify({ status: 'degraded', error: error.message }));
         }
+        return;
+      }
+
+      // Hub version/capability manifest endpoint (Issue #70)
+      if (pathname === '/version' && req.method === 'GET') {
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({
+          version: MEDUSA_VERSION,
+          gitSha: MEDUSA_GIT_SHA,
+          startedAt: this.serverMetadata.startedAt,
+          capabilities: HUB_CAPABILITIES,
+          supportedCodecs: this.codecRegistry.listCapabilities().map((cap) => cap.id),
+          signalGateProfiles: this.signalGateRouter.listProfiles()
+        }));
         return;
       }
 
@@ -980,7 +1639,14 @@ class MedusaServer {
             path: workspacePath,
             type: type || 'medusa',
             registeredAt: now,
-            lastSeen: now
+            lastSeen: now,
+            // Signal Gate (Issue #85) `positional-compact` opt-in: this workspace agrees to
+            // receive `positional-compact-v1`-encoded messages when the sender also opts in.
+            positionalOptIn: Boolean(data.positionalOptIn),
+            // Signal Gate (Issue #85) `reasoning-safe` auto-trigger: this workspace is a
+            // reasoning/thinking model, so `compact-json-v1` + `{format:"json",think:false}` is
+            // selected automatically on `codec: "auto"` even with no explicit `profile`.
+            reasoningModel: Boolean(data.reasoningModel)
           };
           
           this.workspaceRegistry.set(workspaceId, workspace);
@@ -1110,12 +1776,158 @@ class MedusaServer {
       if (pathname === '/messages/direct' && req.method === 'POST') {
         try {
           const data = await this.readRequestBody(req);
+          // Captured BEFORE previewSignalGateCodec()/the codec-negotiation block below ever
+          // touch data.profile/data.codec, so matchesIdempotencyRecord() always has the caller's
+          // stable original request shape to compare a Signal Gate retry against (see its JSDoc;
+          // Architect A-Gate Finding #1, PR #86).
+          data.requestedProfile = data.profile !== undefined ? data.profile : null;
+          data.requestedCodec = data.codec !== undefined ? data.codec : null;
           const { key: idempotencyKey, error: keyError } = this.extractIdempotencyKey(req, data);
           if (keyError) {
             res.statusCode = 400;
             res.setHeader('Content-Type', 'application/json');
             res.end(JSON.stringify({ error: keyError, code: 'INVALID_IDEMPOTENCY_KEY' }));
             return;
+          }
+
+          // 5-Profile Rosetta Signal Gate (Issue #85): a caller opts in with `profile` or
+          // `codec: "auto"`; anything else leaves `data` untouched and falls through to the
+          // pre-existing codec/plain-text paths below unchanged. Read-only preview — see
+          // `previewSignalGateCodec()` — so a request this method later rejects, or that turns
+          // out to be an idempotency replay, never advances `signalGateTurnCounts` or ingests
+          // into a `HubGraphCompiler`; `commitSignalGateCodec()` does that once accepted, below.
+          // `audit-slice` is special: its envelope is built directly from a clone of this
+          // recipient's own `HubGraphCompiler`, so it is trusted and skips the caller-input
+          // `codecEnvelope` validation that every other profile (which only ever picks a `codec`
+          // id for the existing pipeline below to encode and validate exactly as it already does)
+          // still goes through.
+          const signalGateResolution = this.previewSignalGateCodec(data);
+          if (signalGateResolution.active) {
+            data.profile = signalGateResolution.profileResult.profile;
+          }
+          if (signalGateResolution.error) {
+            res.statusCode = signalGateResolution.error.status;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ error: signalGateResolution.error.message, code: signalGateResolution.error.code }));
+            return;
+          }
+
+          if (signalGateResolution.active && signalGateResolution.envelope) {
+            data.codec = signalGateResolution.envelope.codec;
+            data.codecEnvelope = signalGateResolution.envelope;
+          } else {
+            if (signalGateResolution.active && signalGateResolution.codecId) {
+              data.codec = signalGateResolution.codecId;
+            }
+
+            // Opt-in experimental codec negotiation (Issue #76): accept either a caller-supplied
+            // codecEnvelope, or a { codec, canonicalMessage } pair the Hub encodes on the caller's
+            // behalf. Resolved BEFORE any idempotency replay check so replay matching compares the
+            // same normalized shape every time.
+            if (data.codecEnvelope !== undefined && data.codecEnvelope !== null) {
+              if (
+                data.codec !== undefined && data.codec !== null &&
+                data.codecEnvelope && data.codec !== data.codecEnvelope.codec
+              ) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  error: `codec "${data.codec}" does not match codecEnvelope.codec "${data.codecEnvelope.codec}"`,
+                  code: 'INVALID_CODEC_ENVELOPE'
+                }));
+                return;
+              }
+
+              const validation = this.validateCodecEnvelope(data.codecEnvelope, data.to);
+              if (!validation.ok) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: validation.error, code: validation.code }));
+                return;
+              }
+              data.codec = data.codecEnvelope.codec;
+            } else if (data.codec !== undefined && data.codec !== null) {
+              if (data.canonicalMessage === undefined) {
+                const isKnownCodec = Boolean(this.codecRegistry.get(data.codec));
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  error: isKnownCodec
+                    ? `codec "${data.codec}" was supplied without a codecEnvelope or canonicalMessage to encode`
+                    : `Unknown or unsupported codec ID: "${data.codec}"`,
+                  code: isKnownCodec ? 'INVALID_CODEC_ENVELOPE' : 'UNSUPPORTED_CODEC'
+                }));
+                return;
+              }
+
+              // Unknown codec takes priority over any canonicalMessage validation below.
+              if (!this.codecRegistry.get(data.codec)) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: `Unknown or unsupported codec ID: "${data.codec}"`, code: 'UNSUPPORTED_CODEC' }));
+                return;
+              }
+
+              if (
+                !data.canonicalMessage || typeof data.canonicalMessage !== 'object' || Array.isArray(data.canonicalMessage) ||
+                !validateCanonicalMessage(data.canonicalMessage).structuralValid
+              ) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  error: 'canonicalMessage is not a structurally valid canonical message',
+                  code: 'INVALID_CODEC_ENVELOPE'
+                }));
+                return;
+              }
+
+              if (!this.recipientsMatch(data.to, data.canonicalMessage.to)) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  error: `canonicalMessage.to ("${data.canonicalMessage.to}") does not match the request's recipient ("${data.to}")`,
+                  code: 'INVALID_CODEC_ENVELOPE'
+                }));
+                return;
+              }
+
+              const encResult = this.encodeCanonicalMessageWithCodec(data.codec, data.canonicalMessage);
+              if (!encResult.ok) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: encResult.error, code: encResult.code }));
+                return;
+              }
+
+              // Run the exact same validation the { codecEnvelope } path enforces, so both paths
+              // guarantee identical invariants (Issue #76 R-Gate Round 7).
+              const postEncodeValidation = this.validateCodecEnvelope(encResult.envelope, data.to);
+              if (!postEncodeValidation.ok) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: postEncodeValidation.error, code: postEncodeValidation.code }));
+                return;
+              }
+
+              data.codecEnvelope = encResult.envelope;
+              data.codec = encResult.envelope.codec;
+            }
+          }
+
+          // Signal Gate advisory (Issue #85, Architect A-Gate Finding #2): surface e.g.
+          // reasoning-safe's `{ format: "json", think: false }` to both the recipient (via the
+          // envelope metadata it already reads) and the sender (via the HTTP response below).
+          if (signalGateResolution.active && signalGateResolution.profileResult.advisory && data.codecEnvelope) {
+            data.codecEnvelope.metadata = {
+              ...data.codecEnvelope.metadata,
+              advisory: signalGateResolution.profileResult.advisory
+            };
+          }
+
+          if (data.codecEnvelope && (typeof data.message !== 'string' || data.message.length === 0)) {
+            // Legacy clients and older messages always carry a human-readable `message`; fall
+            // back to the codec's own audit text so they still see something sensible.
+            data.message = data.codecEnvelope.humanAuditText;
           }
 
           if (idempotencyKey && this.pendingIdempotencySaves.has(idempotencyKey)) {
@@ -1189,7 +2001,12 @@ class MedusaServer {
             res.end(JSON.stringify({ error: `Peer/Workspace ${data.to} not found. If this is a stale ID, try passing the human-readable name in 'to' instead.` }));
             return;
           }
-          
+
+          // Signal Gate commit (Issue #85, Architect A-Gate Finding #1): only now — every
+          // idempotency-replay and recipient/validation check above has already returned early
+          // for anything that fails or replays — do we make the preview above durable.
+          this.commitSignalGateCodec(data, signalGateResolution);
+
           const isOnline = this.wsClients.has(targetId);
           let directDelivered = false;
           let generatedId = crypto.randomUUID();
@@ -1203,10 +2020,17 @@ class MedusaServer {
             message: data.message,
             timestamp: timestamp
           };
+          if (data.codecEnvelope) {
+            msgPayload.codec = data.codecEnvelope.codec;
+            msgPayload.codecEnvelope = data.codecEnvelope;
+          }
+          if (data.profile) {
+            msgPayload.profile = data.profile;
+          }
           if (idempotencyKey) {
             msgPayload.idempotencyKey = idempotencyKey;
           }
-          
+
           // Always queue in offlineQueues (durable inbox) until explicitly ACK'd
           const hadQueue = this.offlineQueues.has(targetId);
           if (!hadQueue) {
@@ -1224,6 +2048,12 @@ class MedusaServer {
               to: data.to,
               targetId,
               message: data.message,
+              codec: data.codecEnvelope ? data.codecEnvelope.codec : null,
+              codecEnvelope: data.codecEnvelope || null,
+              canonicalMessage: data.canonicalMessage !== undefined ? data.canonicalMessage : null,
+              profile: data.profile || null,
+              requestedProfile: data.requestedProfile || null,
+              requestedCodec: data.requestedCodec || null,
               status: isOnline ? 'received' : 'queued',
               delivered: false,
               acked: false,
@@ -1302,15 +2132,18 @@ class MedusaServer {
             msgPayload.a2aId = result.data.id;
           }
 
-          const responsePayload = { 
-            success: true, 
-            status: isOnline ? 'received' : 'queued', 
+          const responsePayload = {
+            success: true,
+            status: isOnline ? 'received' : 'queued',
             id: msgPayload.id,
             messageId: msgPayload.id,
-            message: isOnline 
-              ? 'Message delivered directly to workspace via WebSocket.' 
+            message: isOnline
+              ? 'Message delivered directly to workspace via WebSocket.'
               : 'Workspace offline. Message queued in Hub inbox.'
           };
+          if (signalGateResolution.active && signalGateResolution.profileResult.advisory) {
+            responsePayload.advisory = signalGateResolution.profileResult.advisory;
+          }
           if (idempotencyKey) {
             responsePayload.idempotencyKey = idempotencyKey;
             responsePayload.replayed = false;
@@ -2432,10 +3265,21 @@ class MedusaServer {
               type: 'registered',
               workspaceId,
               connectionId,
+              version: MEDUSA_VERSION,
+              gitSha: MEDUSA_GIT_SHA,
+              startedAt: this.serverMetadata.startedAt,
+              capabilities: HUB_CAPABILITIES,
+              supportedCodecs: this.codecRegistry.listCapabilities().map((cap) => cap.id),
               message: 'WebSocket connection established for real-time messaging'
             }));
-            
+
             this.log(`🔌 WebSocket registered for workspace: ${workspaceId} (${connectionId})`);
+
+            // Notify a reconnecting subscriber of a Hub version/capability upgrade it missed
+            // while disconnected (Issue #70).
+            if (this.pendingVersionTransition) {
+              ws.send(JSON.stringify(this.buildVersionUpdatedFrame(this.pendingVersionTransition)));
+            }
             
             // Drain offline queue and deliver immediately over WS!
             if (this.offlineQueues.has(workspaceId)) {
@@ -2723,12 +3567,25 @@ class MedusaServer {
       
       this.log(`🐍 Medusa Protocol API running at http://${this.protocolHost}:${this.protocolPort}`);
       
-      this.wsServer = new WebSocket.Server({ 
+      this.wsServer = new WebSocket.Server({
         port: this.protocolPort + 1,
-        host: this.protocolHost 
+        host: this.protocolHost
       });
       this.setupWebSocketHandlers();
-      
+
+      // Detect a version/commit upgrade since the last recorded run and announce it to any
+      // already-connected subscribers; reconnecting subscribers are notified on registration
+      // below (Issue #70).
+      const versionTransition = this.detectVersionTransition();
+      this.pendingVersionTransition = versionTransition.changed ? versionTransition : null;
+      if (versionTransition.changed) {
+        this.log(
+          `🆙 Hub version transition detected: ${versionTransition.previousVersion} -> ${MEDUSA_VERSION} ` +
+          `(gitSha ${versionTransition.previousGitSha} -> ${MEDUSA_GIT_SHA})`
+        );
+        this.broadcastToAllClients(this.buildVersionUpdatedFrame(versionTransition));
+      }
+
       this.webServer = this.createWebServer();
       await new Promise(resolve => this.webServer.listen(this.webPort, this.webHost, resolve));
       

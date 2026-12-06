@@ -23,24 +23,10 @@ const packagePath = path.join(__dirname, '../../package.json');
 const packageJson = require(packagePath);
 const MEDUSA_VERSION = packageJson.version;
 
-/**
- * Resolves the Hub's startup commit SHA via `git rev-parse HEAD`, falling back to the
- * MEDUSA_GIT_SHA environment variable or `"unknown"` when git is unavailable (e.g. a
- * non-git install, a sandboxed CI runner, or a detached/shallow checkout without history).
- * @returns {string}
- */
-function resolveGitSha() {
-  try {
-    const { execSync } = require('child_process');
-    return execSync('git rev-parse HEAD', {
-      cwd: path.join(__dirname, '../..'),
-      stdio: ['ignore', 'pipe', 'ignore']
-    }).toString().trim();
-  } catch (_error) {
-    return process.env.MEDUSA_GIT_SHA || 'unknown';
-  }
-}
-
+// Resolves the Hub's startup commit SHA, falling back to a pure-Node.js `.git` inspection
+// when `git rev-parse HEAD` cannot run (Issue #91 — e.g. a minimal-PATH daemon environment),
+// then MEDUSA_GIT_SHA, then "unknown". See resolveGitSha.js for the full fallback chain.
+const { resolveGitSha } = require('./resolveGitSha');
 const MEDUSA_GIT_SHA = resolveGitSha();
 
 // Capability manifest advertised on GET /version, GET /health, and the WS registration

@@ -1,6 +1,6 @@
 {
   "name": "medusa-mcp",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Medusa: Policy-Driven Multi-Agent Communication Hub, 10-Codec Wire Suite & Rosetta Signal Gate for Heterogeneous LLM Fleets",
   "main": "src/index.js",
   "bin": {

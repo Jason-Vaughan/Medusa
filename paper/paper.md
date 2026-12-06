@@ -67,7 +67,7 @@ Two architectural safeguards prevent state corruption during multi-agent retries
 
 # Research impact statement
 
-Medusa delivers immediate, verifiable utility for multi-agent researchers and systems engineers through a zero-API-key deterministic benchmark (`npm run benchmark:comms`, executing **490 scenario-codec evaluations** across all ten codecs) and continuous integration verifying **485 Node.js Jest tests (21 suites)** alongside **153 Python `pytest` tests**.
+Medusa delivers immediate, verifiable utility for multi-agent researchers and systems engineers through a zero-API-key deterministic benchmark (`npm run benchmark:comms`, executing **490 scenario-codec evaluations** across all ten codecs) and continuous integration verifying **485 Node.js Jest tests (21 suites)** alongside **153 Python `pytest` tests**. In addition to standalone deployment, Medusa is embedded as the active inter-agent message hub inside the TangleClaw multi-agent orchestration environment, coordinating live multi-vendor engineering, code-review, and benchmarking fleets across cloud and local models.
 
 To calibrate the Signal Gate defaults empirically, we conducted **314 live multi-model evaluations** across nine LLMs—three frontier cloud models (Claude Sonnet 5, Codex GPT-5.6-Sol, Gemini 4 Neon) and six local open-weight models (14.8B–116.8B parameters)—spanning all ten codecs, 10-turn rotating sprints, zero-shot adversarial audits, emergent shorthand, reasoning-mode ablations, and three-hop transitive conflict audits. Full per-model tables, six figures, and sanitized verbatim JSONL logs are archived in the companion empirical report [@Vaughan2026Zenodo]; four findings directly govern Medusa's defaults:
 

@@ -12,6 +12,11 @@ The repository also contains a reproducible communication benchmark and a
 pluggable `CodecRegistry` for studying compact, auditable representations of
 agent messages.
 
+In addition to standalone deployment, Medusa is embedded as the active
+inter-agent message hub inside the TangleClaw multi-agent orchestration
+environment, coordinating live multi-vendor engineering, code-review, and
+benchmarking fleets across cloud and local models.
+
 ## Architecture
 
 Medusa has two cooperating runtimes:

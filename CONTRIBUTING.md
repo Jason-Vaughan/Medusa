@@ -1,15 +1,39 @@
 # Contributing to Medusa
 
-Thank you for helping improve Medusa. Contributions of all sizes are welcome,
-including bug reports, documentation corrections, tests, benchmark improvements,
-and focused code changes. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md)
-in every project space.
+Thank you for helping improve Medusa. Community insight is valuable, and the
+best way to contribute is to open a [GitHub Issue](https://github.com/Jason-Vaughan/Medusa/issues).
+Please follow the [Code of Conduct](CODE_OF_CONDUCT.md) in every project space.
+
+## Issue-First participation
+
+We warmly welcome Issues that provide:
+
+- bug reports with minimal reproducible examples;
+- feature or codec proposals, including the problem and a suggested design;
+- benchmark findings with the commands, inputs, and environment used; and
+- documentation corrections or feedback.
+
+Search existing Issues first, then open one with enough detail for the
+maintainer to reproduce or evaluate the idea. Please discuss proposed designs
+in the Issue before writing production code.
+
+## How code changes are handled
+
+Medusa is a security-sensitive, loopback-first multi-agent orchestration hub.
+For that reason, production code changes are implemented and vetted directly
+by the maintainer rather than merged from unsolicited third-party pull
+requests. Unsolicited pull requests may be closed without merge; opening a
+detailed Issue first is the most effective way to help a change ship.
+
+When a community report, proposal, or investigation leads to a change, the
+contributor will be credited in the commit and release notes. Forks and
+independent experimentation are welcome under the [MIT License](LICENSE).
 
 ## Development setup
 
-Medusa supports Node.js 20 or newer and Python 3.11. Fork the repository, clone
-your fork, and create a branch from the latest `main` before installing the
-dependencies:
+Medusa supports Node.js 20 or newer and Python 3.11. To reproduce an Issue,
+evaluate a proposal, or experiment in a fork, clone the repository and install
+the dependencies:
 
 ```bash
 npm ci
@@ -17,9 +41,9 @@ python3.11 -m venv .venv
 .venv/bin/python -m pip install -r src/a2a_node/requirements-dev.txt
 ```
 
-Keep changes focused on one issue. Before writing code, review the relevant
-Hub, codec, Signal Gate, or A2A Node tests and preserve compatibility with the
-documented public contracts.
+Keep experiments focused on one Issue. Review the relevant Hub, codec, Signal
+Gate, or A2A Node tests and preserve compatibility with the documented public
+contracts.
 
 ## Code and documentation expectations
 
@@ -34,44 +58,43 @@ documented public contracts.
 Run the same primary checks used by CI from the repository root:
 
 ```bash
-npm ci
-npm test
+npm ci && npm test
 npm run benchmark:comms
 ```
 
 Run the Python A2A Node tests with its package directory on `PYTHONPATH`:
 
 ```bash
-.venv/bin/python -m pip install -r src/a2a_node/requirements-dev.txt
+pip install -r src/a2a_node/requirements-dev.txt
 cd src/a2a_node
-PYTHONPATH=. ../../.venv/bin/pytest tests/
+PYTHONPATH=. pytest tests/
 ```
 
 The communication benchmark is deterministic and offline by default. Include
 updated benchmark artifacts when a change intentionally affects codec results.
 
-## Pull requests
+## Security invariants
 
-1. Create a descriptive branch from the latest `main`.
-2. Make a focused change with tests and documentation where appropriate.
-3. Run the Node.js tests, communication benchmark, and Python tests.
-4. Commit with a concise message that explains the purpose of the change.
-5. Push your branch and open a pull request against `main`.
+- Services bind to `127.0.0.1` by default. Preserve Medusa's loopback-first
+  behavior unless a maintainer-approved design explicitly changes it.
+- HMAC authentication uses a 300-second validation window. Do not broaden or
+  disable that window.
+- Never include credentials, tokens, private hostnames, or unredacted logs in
+  an Issue, fork, or patch.
 
-In the pull request, link the issue, summarize the approach, list the commands
-you ran and their results, and call out any compatibility or security
-considerations. Review feedback is a collaborative part of the process; please
-keep follow-up commits within the original scope.
+Please describe any security or compatibility implications in the Issue so the
+maintainer can evaluate them before implementation.
 
 ## Reporting bugs and security issues
 
-Search the [issue tracker](https://github.com/Jason-Vaughan/Medusa/issues)
-before opening a bug report. Include a minimal reproduction, expected and actual
-behavior, environment details, and relevant logs with secrets removed.
+Search the [Issue tracker](https://github.com/Jason-Vaughan/Medusa/issues)
+before opening a bug report. Include a minimal reproduction, expected and
+actual behavior, environment details, and relevant logs with secrets removed.
 
-Do not report vulnerabilities or sensitive conduct matters in a public issue.
+Do not report vulnerabilities or sensitive conduct matters in a public Issue.
 Follow [SECURITY.md](SECURITY.md) and use the repository's private reporting
-channel instead.
+channel instead. For conduct concerns, follow the reporting guidance in the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 <!-- BEGIN mirrored-security-rules
      MIRRORED from https://github.com/Jason-Vaughan/.github/blob/main/CONTRIBUTING.md

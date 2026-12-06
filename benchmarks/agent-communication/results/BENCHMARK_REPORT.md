@@ -1,7 +1,7 @@
 # Medusa Agent-to-Agent Communication Benchmark Report (`#71`)
 
 - **Issue:** [Jason-Vaughan/Medusa#71](https://github.com/Jason-Vaughan/Medusa/issues/71)
-- **Branch:** `experiment/agent-communication-protocols`
+- **Branch:** `main`
 - **Execution Mode:** `deterministic-offline-fixtures (non-LLM)`
 - **Token Measurement Method:** `deterministic-bpe-subword-v1` (subword BPE segmenter — never raw byte count)
 - **Generated At:** `2026-12-05T22:54:05.401Z`

@@ -535,7 +535,7 @@ function runFullBenchmarkSuite() {
   return {
     benchmarkVersion: '1.0.0',
     issue: 'Jason-Vaughan/Medusa#71',
-    branch: 'experiment/agent-communication-protocols',
+    branch: 'main',
     executionMode: 'deterministic-offline-fixtures (non-LLM)',
     tokenEstimationMethod: 'deterministic-bpe-subword-v1',
     generatedAt: new Date().toISOString(),

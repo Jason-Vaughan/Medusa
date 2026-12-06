@@ -8,7 +8,6 @@
 
 const path = require('path');
 const crypto = require('crypto');
-const { spawn } = require('child_process');
 const { program } = require('commander');
 const chalk = require('chalk');
 const figlet = require('figlet');
@@ -1798,72 +1797,6 @@ program
     }
   });
 
-/**
- * 🧟 ZombieDust - AI Monitoring and Autonomous Coordination
- */
-program
-  .command('zombify <workspace>')
-  .description('🧟 Start ZombieDust AI monitoring for autonomous workspace coordination')
-  .option('-m, --mode <mode>', 'Monitoring mode: zombify (continuous) or once (single check)', 'zombify')
-  .action(async (workspace, options) => {
-    try {
-      console.log(chalk.magenta('🧟 Starting ZombieDust AI Monitoring...'));
-      console.log(chalk.cyan(`   Workspace: ${workspace}`));
-      console.log(chalk.cyan(`   Mode: ${options.mode}`));
-      
-      const zombiedustPath = path.join(__dirname, '..', 'ZombieDust.js');
-      
-      // Validate workspace parameter
-      const validWorkspaces = ['tilt', 'medusa', 'auto-detect'];
-      if (!validWorkspaces.includes(workspace.toLowerCase())) {
-        console.log(chalk.yellow(`⚠️  Unknown workspace: ${workspace}`));
-        console.log(chalk.gray(`   Valid workspaces: ${validWorkspaces.join(', ')}`));
-        console.log(chalk.cyan('   Proceeding anyway - ZombieDust will auto-detect...\n'));
-      }
-      
-      // Validate mode parameter
-      const validModes = ['zombify', 'once'];
-      if (!validModes.includes(options.mode)) {
-        console.log(chalk.red(`❌ Invalid mode: ${options.mode}`));
-        console.log(chalk.gray(`   Valid modes: ${validModes.join(', ')}`));
-        process.exit(1);
-      }
-      
-      console.log(chalk.yellow('🧟‍♂️ Transforming AI into autonomous coordination zombie...\n'));
-      
-      // Spawn ZombieDust process in VISIBLE FOREGROUND MODE as promised in protocol
-      const zombieProcess = spawn('node', [zombiedustPath, workspace, options.mode], {
-        stdio: 'inherit',  // Full foreground mode - visible monitoring with user control
-        cwd: path.join(__dirname, '..')
-      });
-      
-      // Handle process events
-      zombieProcess.on('close', (code) => {
-        if (code === 0) {
-          console.log(chalk.green('\n✅ ZombieDust monitoring completed successfully'));
-        } else {
-          console.log(chalk.red(`\n❌ ZombieDust exited with code ${code}`));
-        }
-        process.exit(code);
-      });
-      
-      zombieProcess.on('error', (error) => {
-        console.error(chalk.red('ZombieDust spawn error:'), error.message);
-        process.exit(1);
-      });
-      
-      // Handle Ctrl+C gracefully
-      process.on('SIGINT', () => {
-        console.log(chalk.yellow('\n🧟 Stopping ZombieDust monitoring...'));
-        zombieProcess.kill('SIGINT');
-      });
-      
-    } catch (error) {
-      console.error(chalk.red('Failed to start ZombieDust:'), error.message);
-      process.exit(1);
-    }
-  });
-
 // Parse commander commands
 program.parse(process.argv);
 
@@ -1875,4 +1808,4 @@ if (!process.argv.slice(2).length) {
   } catch (error) {
     program.outputHelp();
   }
-} 
+}

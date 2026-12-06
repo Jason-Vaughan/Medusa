@@ -5,7 +5,7 @@
 If you find a security vulnerability in Medusa, we want to know about it. Please don't blast it on social media; tell the swarm directly.
 
 To report a vulnerability:
-1.  **Email:** `jason@vaughan.io` (This is the lead maintainer).
+1.  **GitHub Private Vulnerability Reporting:** Submit a private report at https://github.com/Jason-Vaughan/Medusa/security/advisories/new.
 2.  **Encrypted:** If you prefer PGP, my key is available on common key servers.
 
 Please include:

@@ -73,6 +73,6 @@ else
 fi
 
 echo ""
-echo "📖 For full port registry: cat /Users/jasonvaughan/Documents/Projects/PORT_REGISTRY.md"
+echo "📖 For full port registry: cat /workspace/project/PORT_REGISTRY.md"
 echo "🔧 To find specific port: lsof -i :PORT"
-echo "🚀 To kill service on port: kill \$(lsof -t -i:PORT)" 
+echo "🚀 To kill service on port: kill \$(lsof -t -i:PORT)"

@@ -1,7 +1,7 @@
 {
   "name": "medusa-mcp",
-  "version": "1.0.0-rc2",
-  "description": "Medusa: Autonomous AI Coordination Platform - Bidirectional Terminal Interface for Chat Handoffs. ZombieDust Protocol operational! Revolutionary AI-to-AI coordination with pure MCP integration.",
+  "version": "1.4.0",
+  "description": "Medusa: Policy-Driven Multi-Agent Communication Hub, 10-Codec Wire Suite & Rosetta Signal Gate for Heterogeneous LLM Fleets",
   "main": "src/index.js",
   "bin": {
     "medusa": "./bin/medusa.js"
@@ -19,7 +19,6 @@
     "verify-version": "node bin/verify-version.js",
     "prebuild": "echo 'Preparing Medusa...'",
     "build": "echo 'Medusa built and ready to coordinate!'",
-    "postinstall": "echo 'Medusa v0.6.0-beta installed! ZombieDust Protocol operational! Revolutionary AI-to-AI coordination with pure MCP integration.'",
     "prepare": "husky install"
   },
   "keywords": [
@@ -30,7 +29,6 @@
     "model-context-protocol",
     "ai-to-ai-communication",
     "multi-workspace-development",
-    "cursor-integration",
     "dashboard-controls",
     "development-ecosystem",
     "ai-pair-programming",

@@ -13,7 +13,6 @@
 - **Medusa Dashboard:** Web interface that monitors everything
 
 ### Scripts & Tools: "The Coven" - Creatures of Automation
-- **ZombieDust.js** *(formerly ai-auto-loop-hack.js)*: Transforms AIs into autonomous coordination agents
 - **LilithListener:** Real-time message monitoring daemon *(future)*
 - **SirenSnare:** WebSocket message capture system *(future)*
 - **JezebelTrap:** Error handling and recovery system *(future)*
@@ -76,7 +75,6 @@
 - Mythological figures (Morgan le Fay, Siren, Hydra)
 
 ### 2. Functionality Hints in the Name
-- **ZombieDust:** Creates autonomous workers
 - **SirenSnare:** Lures AIs into monitoring
 - **JezebelTrap:** Traps errors cunningly
 - **Pandora-Box:** Contains all messages
@@ -93,7 +91,6 @@
 - `unleash` (instead of "start") - release the snakes
 - `petrify` (instead of "restart") - turn problems to stone
 - `reflect` (instead of "status") - show state via mirror
-- `zombify` (instead of "watch") - transform into autonomous worker
 - `possess` (instead of "force") - take supernatural control
 - `charm` (instead of "sync") - synchronize all serpents
 
@@ -102,7 +99,6 @@
 ## Implementation Priority
 
 ### Phase 1: Core Renames (Immediate)
-- ZombieDust.js (completed)
 - Medusa-Server (restore proper naming)
 - Update all documentation
 

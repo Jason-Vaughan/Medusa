@@ -2032,7 +2032,7 @@ medusa protocol send TiLT "Hello"
 ✅ Message sent!
    Message ID: msg-123456789
    Returning to prompt (fire-and-forget mode)
-jasonvaughan@jason-2 Medusa %  # Returns immediately!
+user@host Medusa %  # Returns immediately!
 ```
 
 ### 🔄 Optional Blocking Mode

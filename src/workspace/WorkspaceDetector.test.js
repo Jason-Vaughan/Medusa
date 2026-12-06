@@ -36,15 +36,15 @@ describe('WorkspaceDetector', () => {
 
   describe('Current Workspace', () => {
     test('getCurrentWorkspace detects project names from CWD', async () => {
-      jest.spyOn(process, 'cwd').mockReturnValue('/Users/jason/Projects/Medusa');
+      jest.spyOn(process, 'cwd').mockReturnValue('/workspace/project/Medusa');
       expect(await detector.getCurrentWorkspace()).toBe('Medusa');
 
-      jest.spyOn(process, 'cwd').mockReturnValue('/Users/jason/Projects/SPiT-Dev');
+      jest.spyOn(process, 'cwd').mockReturnValue('/workspace/project/SPiT-Dev');
       expect(await detector.getCurrentWorkspace()).toBe('SPiT');
     });
 
     test('getCurrentWorkspace defaults to directory name', async () => {
-      jest.spyOn(process, 'cwd').mockReturnValue('/Users/jason/unknown-project');
+      jest.spyOn(process, 'cwd').mockReturnValue('/workspace/project/unknown-project');
       expect(await detector.getCurrentWorkspace()).toBe('unknown-project');
     });
   });
@@ -56,7 +56,7 @@ describe('WorkspaceDetector', () => {
     });
 
     test('parseProcessForWorkspace extracts path segment', async () => {
-      const line = 'user 1234 /Applications/Cursor.app/Contents/MacOS/Cursor --folder-uri /Users/j/Code/MyProject';
+      const line = 'user 1234 /opt/cursor/Cursor --folder-uri /workspace/project/MyProject';
       const info = await detector.parseProcessForWorkspace(line);
       expect(info.name).toBe('MyProject');
       expect(info.pid).toBe(1234);

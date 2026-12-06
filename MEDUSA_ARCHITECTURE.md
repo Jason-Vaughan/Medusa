@@ -72,7 +72,7 @@ Workspaces register exclusively over WebSocket to maintain a live, unified conne
   "type": "register",
   "workspaceId": "TiLT-12345",
   "name": "TiLT",
-  "path": "/Users/jasonvaughan/Documents/Projects/TiLT"
+  "path": "/workspace/project"
 }
 
 // Server responds:
@@ -309,4 +309,4 @@ Response → Medusa → Workspace A
 
 The **Medusa Chat Protocol** will transform Medusa from a **broken file-based system** into a **robust AI coordination platform**. The two medusas will finally be able to communicate with each other **properly**! 🐍🔥🐍
 
-**Next**: Implement the core Medusa server using the reference framework patterns as inspiration. 
+**Next**: Implement the core Medusa server using the reference framework patterns as inspiration.

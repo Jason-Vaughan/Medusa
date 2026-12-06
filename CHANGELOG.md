@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Internal
+- **README Launch Polish.** Added release/DOI badges, a sharp above-the-fold value proposition, an empirical benchmark highlights table with the two JOSS paper figures, a 30-second zero-API-key quickstart, and a Community & Benchmark Reports section linking GitHub Discussions and Issues.
+
 ## [1.4.1] - 2026-12-06
 
 ### Fixed

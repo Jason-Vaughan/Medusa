@@ -2,20 +2,60 @@
 
 [![CI](https://github.com/Jason-Vaughan/Medusa/actions/workflows/ci.yml/badge.svg)](https://github.com/Jason-Vaughan/Medusa/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Jason-Vaughan/Medusa)](https://github.com/Jason-Vaughan/Medusa/releases/tag/v1.4.1)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24882911.svg)](https://doi.org/10.5281/zenodo.24882911)
 
-Medusa is a local-first coordination system for independent AI workspaces. It
-combines a Node.js Hub for HTTP and WebSocket messaging with a Python FastAPI
-agent-to-agent (A2A) service for signed task exchange, durable ledgers, and mesh
-coordination.
-
-The repository also contains a reproducible communication benchmark and a
-pluggable `CodecRegistry` for studying compact, auditable representations of
-agent messages.
+Medusa cuts multi-agent LLM wire token overhead 50%–69%, prevents local
+reasoning-model timeouts, and keeps every exchange a deterministic,
+human-readable audit trail — across heterogeneous fleets mixing proprietary
+cloud models and local Ollama models. It is a Node.js Hub for HTTP/WebSocket
+messaging, a pluggable 10-codec wire-serialization suite with a declarative
+Signal Gate that picks the right codec automatically, and a Python FastAPI
+agent-to-agent (A2A) service for signed task exchange, durable ledgers, and
+mesh coordination.
 
 In addition to standalone deployment, Medusa is embedded as the active
 inter-agent message hub inside the TangleClaw multi-agent orchestration
 environment, coordinating live multi-vendor engineering, code-review, and
 benchmarking fleets across cloud and local models.
+
+## Try it in 30 seconds (zero API keys)
+
+Verify Medusa's wire-codec claims yourself before installing Python or setting
+an `A2A_SECRET` — this runs fully offline against 490 scenario-codec
+evaluations across all ten codecs:
+
+```bash
+git clone https://github.com/Jason-Vaughan/Medusa.git
+cd Medusa && npm ci
+npm run benchmark:comms
+```
+
+## Empirical benchmark highlights
+
+9 LLMs × 10 codecs, 314 live multi-model calls + 490 offline scenario-codec
+evaluations — three frontier cloud models (Claude Sonnet 5, Codex GPT-5.6-Sol,
+Gemini 4 Neon) and six local open-weight Ollama models (14.8B–116.8B):
+
+| Finding | Result |
+|---|---|
+| Flat codecs (`typed-cmd-v1` stateless / `blackboard-ref-v1` 10-turn sprint) | -50% to -64% wire tokens vs. prose, 100% strict compliance & adversarial trap detection |
+| Wire-serialized JSON graphs (`graph-v1` / `graph-delta-v1`) | +7% to +225% token overhead (+34.4% over 10-turn sprints), 0% accuracy gain |
+| Hub-Compiled Graph (`HubGraphCompiler`) | 48.6x smaller auditor context (121 vs. 5,882 wire-graph / 2,974 prose tokens), 100% (3/3) causal hop accuracy, 2.35x faster Claude turnaround |
+| Reasoning-mode gating (`reasoning-safe`) | 5 non-thinking local Ollama models (14.8B–80B) matched frontier 100% compliance; `think:true` collapsed to 0/5 via 1,800-token timeouts, and `gpt-oss:120b` incurred 3.4x–4.6x hidden token tax until constrained with `format:"json"` |
+| Positional compact opt-in (`positional-compact-v1`) | 12/12 (100%) live pass across all 9 models (-67% to -69% vs. prose) |
+
+![Medusa hybrid architecture and five-profile Rosetta Signal Gate dataflow](paper/fig-architecture.png)
+
+![Hub-Compiled Graph vs. wire graphs: 48.6x context compression on a three-hop conflict audit](paper/fig5-expD-hub-compiled-graph.png)
+
+Full per-model tables, six figures, and six sanitized verbatim JSONL call logs
+are archived in the companion empirical report and dataset on Zenodo:
+**[10.5281/zenodo.24882911](https://doi.org/10.5281/zenodo.24882911)**. See the
+offline [`BENCHMARK_REPORT.md`](benchmarks/agent-communication/results/BENCHMARK_REPORT.md)
+for the deterministic scenario-codec results, the [JOSS paper](paper/paper.md)
+for the full writeup, and [`CITATION.cff`](CITATION.cff) if you use Medusa in
+your own work.
 
 ## Architecture
 
@@ -169,7 +209,8 @@ endpoint defaults to `http://127.0.0.1:11434` and can be overridden with
 
 ## Tests
 
-Run the Node.js suite and offline benchmark from the repository root:
+505 Node.js Jest tests across 22 suites, plus 153 Python `pytest` tests. Run
+the Node.js suite and offline benchmark from the repository root:
 
 ```bash
 npm test
@@ -186,6 +227,15 @@ PYTHONPATH=. ../../.venv/bin/pytest tests/
 
 CI runs the same checks on pushes and pull requests to `main` using Node.js 20
 and Python 3.11.
+
+## Community & benchmark reports
+
+Running Medusa against a local model we haven't benchmarked yet (e.g.
+`deepseek-r1`, `gemma3`, `llama3.3`)? Share your findings or ask questions in
+[GitHub Discussions](https://github.com/Jason-Vaughan/Medusa/discussions).
+To propose a new codec or benchmark scenario, or to report a bug, please open
+an [issue](https://github.com/Jason-Vaughan/Medusa/issues) first — see
+[`CONTRIBUTING.md`](CONTRIBUTING.md) for the issue-first policy.
 
 ## Contributing
 

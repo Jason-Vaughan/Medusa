@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **Issue #87: JOSS Manuscript & Citation Metadata.** Added the Journal of Open Source Software paper (`paper/paper.md`, `paper/paper.bib`) with two high-DPI summary figures (`paper/fig1-9codecs-3frontier.png`, `paper/fig5-expD-hub-compiled-graph.png`), and `CITATION.cff` (#87).
 - **Issue #85: JOSS Repository Readiness.** Added a Node.js 20 and Python 3.11 CI matrix, an offline communication-benchmark command, Contributor Covenant 2.1 governance, and concise installation, architecture, testing, and contribution documentation (#85).
 - **Ten-Codec Registry and Rosetta Profiles.** Documented the integrated `CodecRegistry` set, including `positional-compact-v1`, and the five workload profiles `stateless-cli`, `sprint-blackboard`, `reasoning-safe`, `audit-slice`, and opt-in `positional-compact`.
 - **Issue #67: Durable Send Idempotency & Receipt Reconciliation.** Added caller-supplied `idempotencyKey` support to `POST /messages/direct`, atomic persistence of `offlineQueues` and `idempotencyRecords` across Hub restarts and session clear/relaunch handoffs, `409 IDEMPOTENCY_KEY_CONFLICT` refusal on mismatched recipient/payload reuse, and read-only receipt reconciliation via `GET /messages/receipts/:idempotencyKey` (#67).

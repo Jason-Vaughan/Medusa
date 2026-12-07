@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Internal
+- **README & Citation Sync with Zenodo v3.0.0 (1,453-Call Study).** Updated `README.md`, `CITATION.cff`, and embedded paper figures (`fig-architecture.png`, `fig8-phase2-scaling-curve.png`, `fig10-phase3-baselines-falsification.png`, `fig11-phase3-hotpotqa-and-production.png`) to match the audited v3.0.0 Zenodo archive (`10.5281/zenodo.24951076`, Concept DOI `10.5281/zenodo.24882910`), covering Phase 2 scaling, the Ollama `eval_count` telemetry pitfall under `format="json"`, Phase 3 stronger baselines (BM25/regex), external HotpotQA, incomplete-metadata falsification, and anonymized production traces.
 - **README Launch Polish.** Added release/DOI badges, a sharp above-the-fold value proposition, an empirical benchmark highlights table with the two JOSS paper figures, a 30-second zero-API-key quickstart, and a Community & Benchmark Reports section linking GitHub Discussions and Issues.
 
 ## [1.4.1] - 2026-12-06

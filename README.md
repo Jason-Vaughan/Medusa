@@ -3,7 +3,7 @@
 [![CI](https://github.com/Jason-Vaughan/Medusa/actions/workflows/ci.yml/badge.svg)](https://github.com/Jason-Vaughan/Medusa/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/Jason-Vaughan/Medusa)](https://github.com/Jason-Vaughan/Medusa/releases/tag/v1.4.1)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24882911.svg)](https://doi.org/10.5281/zenodo.24882911)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24882910.svg)](https://doi.org/10.5281/zenodo.24882910)
 
 Medusa cuts multi-agent LLM wire token overhead 50%–69%, prevents local
 reasoning-model timeouts, and keeps every exchange a deterministic,
@@ -31,31 +31,33 @@ cd Medusa && npm ci
 npm run benchmark:comms
 ```
 
-## Empirical benchmark highlights
+## Empirical benchmark highlights (v3.0.0)
 
-9 LLMs × 10 codecs, 314 live multi-model calls + 490 offline scenario-codec
-evaluations — three frontier cloud models (Claude Sonnet 5, Codex GPT-5.6-Sol,
-Gemini 4 Neon) and six local open-weight Ollama models (14.8B–116.8B):
+**1,453 live multi-model calls** across **9 distinct LLMs** (3 frontier cloud models: Claude Sonnet 5, Codex GPT-5.6-Sol, Gemini 4 Neon; 6 local open-weight Ollama models: 14.8B--116.8B) + **490 deterministic offline evaluations** (**1,943 total evaluations**) across 10 fail-closed wire codecs and three experimental phases:
 
-| Finding | Result |
+| Finding | Verified Result (v3.0.0) |
 |---|---|
-| Flat codecs (`typed-cmd-v1` stateless / `blackboard-ref-v1` 10-turn sprint) | -50% to -64% wire tokens vs. prose, 100% strict compliance & adversarial trap detection |
-| Wire-serialized JSON graphs (`graph-v1` / `graph-delta-v1`) | +7% to +225% token overhead (+34.4% over 10-turn sprints), 0% accuracy gain |
-| Hub-Compiled Graph (`HubGraphCompiler`) | 48.6x smaller auditor context (121 vs. 5,882 wire-graph / 2,974 prose tokens), 100% (3/3) causal hop accuracy, 2.35x faster Claude turnaround |
-| Reasoning-mode gating (`reasoning-safe`) | 5 non-thinking local Ollama models (14.8B–80B) matched frontier 100% compliance; `think:true` collapsed to 0/5 via 1,800-token timeouts, and `gpt-oss:120b` incurred 3.4x–4.6x hidden token tax until constrained with `format:"json"` |
-| Positional compact opt-in (`positional-compact-v1`) | 12/12 (100%) live pass across all 9 models (-67% to -69% vs. prose) |
+| Flat wire codecs (`typed-cmd-v1` / `blackboard-ref-v1`) | `-63.2%` / `-54.7%` visible tokens vs. prose (`p < 1e-4`), 100% strict compliance & adversarial trap detection; `positional-compact-v1` is opt-in (`-65.4%` tokens, `76.0%` strict on multi-schema open-weight tasks) |
+| Wire-serialized JSON graphs (`graph-v1`) | `+212.8%` token overhead vs. prose (`p < 1e-4`), 0% accuracy gain; degrades to `40%` strict compliance on `gpt-oss:120b` |
+| Reasoning-mode paradox & telemetry pitfall | On `gpt-oss:120b`, `positional-compact-v1` cuts visible tokens `65.3%` yet increases internal thinking tokens `+45.8%`. Explicit `think=false` on `qwen3.6:35b-a3b` genuinely eliminates hidden reasoning (`0/25 -> 30/30` strict, `8.9x` faster), whereas `format="json"` on `gpt-oss:120b` increases thinking tokens `+10.8%` and latency `+10.6%` while exposing an Ollama `eval_count` telemetry pitfall (`6.23x` apparent drop) |
+| Hub-Compiled Graph scaling (`N=6..48`, `n=320`) | `80/80` (`100.0%` accuracy, `0.0%` FPR) at `O(1)` prompt cost (`327.9-337.6` tokens), beating `graph-v1` (`91.25%`, pooled McNemar `p=0.0156`) and prose (`88.75%`, `p=0.0039`) while compressing `N=48` wire bytes `85.2x`, prompt tokens `34.5x`, and latency `3.29x` |
+| Stronger baselines & 4-hop indirect (`n=144`) | Under 10 keyword decoys, `bm25-top5` collapses to `0/4` recall; under 4-hop aliased chains, both `bm25-top5` and `regex-filter` collapse to `1/4` recall. Hub slicing maintains `8/8` (`100.0%` accuracy, `0/4` FPR) at `23.9x-29.5x` smaller prompts than `graph-v1` |
+| External HotpotQA (`n=320`) & falsification boundary | Wins HotpotQA comparison questions (`85.1%` vs. `81.0%` F1 at `450.8` vs. `1,647-1,999` tokens, `100%` retention), but degrades when intermediate links are unindexed -- both on HotpotQA bridge questions (`71.4%` retention, `56.5%` vs. `72.8%` F1) and `R3` omitted `changes[]` metadata (`2/4` recall pure hub, `0/4` one-pass BM25 fallback) |
+| Anonymized real production traces (`n=120`) | Cloud frontier: `12/12` (`100%`) accuracy on hub slicing (`129.3` wire tok) & BM25 (`226.5` wire tok). Local open-weight: `23/24` (`95.8%` acc, `12/12` defect recall, 1 FP) at `129.5` wire / `343.5` runtime prompt tokens (`18.5x` smaller runtime prompts than `graph-v1`), vs. `24/24` for `bm25-top5` on decoy-free logs |
 
 ![Medusa hybrid architecture and five-profile Rosetta Signal Gate dataflow](paper/fig-architecture.png)
 
-![Hub-Compiled Graph vs. wire graphs: 48.6x context compression on a three-hop conflict audit](paper/fig5-expD-hub-compiled-graph.png)
+![Phase 2-B Open-Weight Scaling: O(1) prompt cost and 100% accuracy across N=6..48 events](paper/fig8-phase2-scaling-curve.png)
 
-Full per-model tables, six figures, and six sanitized verbatim JSONL call logs
-are archived in the companion empirical report and dataset on Zenodo:
-**[10.5281/zenodo.24882911](https://doi.org/10.5281/zenodo.24882911)**. See the
-offline [`BENCHMARK_REPORT.md`](benchmarks/agent-communication/results/BENCHMARK_REPORT.md)
-for the deterministic scenario-codec results, the [JOSS paper](paper/paper.md)
-for the full writeup, and [`CITATION.cff`](CITATION.cff) if you use Medusa in
-your own work.
+![Phase 3-B Stronger Baselines (BM25, Regex), 4-Hop Indirect Chains, and Metadata Falsification](paper/fig10-phase3-baselines-falsification.png)
+
+The full 15-page typeset empirical paper, all **12 sanitized verbatim JSONL logs (1,453 live calls)**, independent standard-library Python verifiers, and all 12 figures are archived on Zenodo:
+- **Latest Release (v3.0.0):** **[10.5281/zenodo.24951076](https://doi.org/10.5281/zenodo.24951076)**
+- **Permanent Concept DOI (always latest):** **[10.5281/zenodo.24882910](https://doi.org/10.5281/zenodo.24882910)**
+
+See the offline [`BENCHMARK_REPORT.md`](benchmarks/agent-communication/results/BENCHMARK_REPORT.md)
+for the deterministic 490-run scenario-codec results, the [software overview](paper/paper.md),
+and [`CITATION.cff`](CITATION.cff) if you use Medusa in your own work.
 
 ## Architecture
 

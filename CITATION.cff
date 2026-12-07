@@ -8,5 +8,6 @@ authors:
     affiliation: "Independent Researcher"
 license: MIT
 version: "1.4.1"
+doi: "10.5281/zenodo.24882910"
 repository-code: "https://github.com/Jason-Vaughan/Medusa"
-date-released: "2026-12-06"
+date-released: "2026-12-07"
